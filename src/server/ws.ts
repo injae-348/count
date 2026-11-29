@@ -1,6 +1,7 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { type RawData, type WebSocket, WebSocketServer } from 'ws';
 import { type ClockoutRepository, todayKst } from '../db/clockoutRepository.js';
+import { metrics } from '../metrics/index.js';
 import type { EmojiStore } from '../redis/emoji.js';
 import type { Presence } from '../redis/presence.js';
 import { isEmojiKey, type ServerMessage } from '../types/messages.js';
@@ -42,6 +43,7 @@ export function attachWebSocket(server: Server, deps: WsDeps): WsHub {
 
   server.on('upgrade', (req, socket, head) => {
     if (!isAllowed(req, deps.allowedOrigins)) {
+      metrics.upgradesRejected.inc();
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
@@ -51,6 +53,8 @@ export function attachWebSocket(server: Server, deps: WsDeps): WsHub {
   wss.on('connection', (ws: WebSocket) => {
     const state: ConnectionState = { alive: true, windowStart: 0, windowCount: 0, done: false };
     states.set(ws, state);
+    metrics.connections.inc();
+    metrics.connectionsOpened.inc();
 
     // 자기 자신이 반영된 뒤에 hello를 보낸다. 캐시가 아직 갱신 전이어도 최소 1명(본인)이다.
     deps.presence
@@ -64,40 +68,55 @@ export function attachWebSocket(server: Server, deps: WsDeps): WsHub {
     });
     ws.on('error', () => ws.terminate());
     ws.on('close', () => {
+      metrics.connections.dec();
       deps.presence.leave().catch(logError('leave'));
     });
     ws.on('message', (data, isBinary) => {
-      if (isBinary || !withinRateLimit(state)) return;
-      handleMessage(ws, state, data);
+      if (isBinary) return;
+      if (!withinRateLimit(state)) {
+        metrics.messages.inc({ result: 'rate_limited' });
+        return;
+      }
+      metrics.messages.inc({ result: handleMessage(ws, state, data) });
     });
   });
 
-  function handleMessage(ws: WebSocket, state: ConnectionState, data: RawData): void {
+  /** 메시지를 처리하고, 지표에 남길 처리 결과를 돌려준다. */
+  function handleMessage(
+    ws: WebSocket,
+    state: ConnectionState,
+    data: RawData,
+  ): 'emoji' | 'done' | 'invalid' {
     let message: unknown;
     try {
       message = JSON.parse(data.toString());
     } catch {
-      return;
+      return 'invalid';
     }
-    if (typeof message !== 'object' || message === null) return;
+    if (typeof message !== 'object' || message === null) return 'invalid';
     const { t, e } = message as { t?: unknown; e?: unknown };
 
-    if (t === 'emoji') {
-      if (isEmojiKey(e)) deps.emojis.add(e);
-      return;
+    if (t === 'emoji' && isEmojiKey(e)) {
+      deps.emojis.add(e);
+      return 'emoji';
     }
     if (t === 'done') {
       // 연결당 한 번만 센다.
-      if (state.done) return;
+      if (state.done) return 'invalid';
       state.done = true;
       deps.clockouts.increment(todayKst()).then(
-        (count) => send(ws, { t: 'done', count }),
+        (count) => {
+          metrics.clockouts.inc();
+          send(ws, { t: 'done', count });
+        },
         (error) => {
           state.done = false;
           logError('done')(error);
         },
       );
+      return 'done';
     }
+    return 'invalid';
   }
 
   // 응답 없는 연결을 주기적으로 끊는다.

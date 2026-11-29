@@ -5,6 +5,7 @@ services:
     restart: unless-stopped
     environment:
       PORT: 3000
+      METRICS_PORT: 9100
       REDIS_URL: redis://redis:6379
       DB_DRIVER: sqlite
       DATABASE_URL: /app/data/app.db

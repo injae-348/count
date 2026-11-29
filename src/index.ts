@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { config } from './config/env.js';
 import { createClockoutRepository } from './db/clockoutRepository.js';
+import { createMetricsServer, metrics } from './metrics/index.js';
 import { Bus } from './redis/bus.js';
 import { createRedis } from './redis/client.js';
 import { EmojiStore } from './redis/emoji.js';
@@ -47,12 +48,20 @@ await bus.onTick((payload) => {
   } catch {
     return;
   }
+  metrics.online.set(lastOnline);
+  metrics.ticksBroadcast.inc();
   hub.broadcast(payload);
 });
 const ticker = startTicker({ bus, emojis, presence });
 
 server.listen(config.port, config.host, () => {
   console.log(`[server] ${config.host}:${config.port} 에서 대기 중`);
+});
+
+// 지표는 앱과 다른 포트로만 내보낸다(외부에 공개하지 않는 포트).
+const metricsServer = createMetricsServer();
+metricsServer.listen(config.metricsPort, config.host, () => {
+  console.log(`[metrics] ${config.host}:${config.metricsPort} 에서 대기 중`);
 });
 
 let shuttingDown = false;
@@ -66,6 +75,7 @@ async function shutdown(signal: string): Promise<void> {
     ticker.stop();
     await hub.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    metricsServer.close();
     await emojis.flushLocal();
     await presence.stop();
     await clockouts.close();

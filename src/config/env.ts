@@ -36,6 +36,8 @@ if (dbDriver !== 'sqlite') {
 export const config = {
   port: int('PORT', 3000),
   host: str('HOST', '0.0.0.0'),
+  /** Prometheus 지표 전용 포트. 외부에 공개하지 않는다. */
+  metricsPort: int('METRICS_PORT', 9100),
   redisUrl: str('REDIS_URL', 'redis://localhost:6379'),
   dbDriver: dbDriver as 'sqlite',
   databaseUrl: str('DATABASE_URL', './data/app.db'),

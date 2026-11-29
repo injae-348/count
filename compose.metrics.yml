@@ -1,0 +1,7 @@
+# 선택 사항: 다른 서버의 Prometheus가 지표를 가져가야 할 때만 함께 쓴다.
+#   docker compose -f docker-compose.yml -f compose.metrics.yml up -d
+# METRICS_BIND에는 사설망 주소를 넣는다. 공인 주소나 0.0.0.0은 쓰지 않는다.
+services:
+  app:
+    ports:
+      - "${METRICS_BIND:-127.0.0.1}:9100:9100"

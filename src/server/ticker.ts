@@ -1,3 +1,4 @@
+import { metrics } from '../metrics/index.js';
 import type { Bus } from '../redis/bus.js';
 import type { EmojiStore } from '../redis/emoji.js';
 import type { Presence } from '../redis/presence.js';
@@ -32,14 +33,20 @@ export function startTicker(deps: TickerDeps): { stop(): void } {
 
     const message: ServerTickMessage = { t: 'tick', online, emojis };
     await deps.bus.publishTick(JSON.stringify(message));
+    metrics.ticksPublished.inc();
   }
 
   const timer = setInterval(() => {
     if (running) return; // Redis가 느릴 때 틱이 겹치지 않게 한다.
     running = true;
+    const stopTimer = metrics.tickDuration.startTimer();
     tick()
-      .catch((error) => console.error('[ticker] 실패', error))
+      .catch((error) => {
+        metrics.tickFailures.inc();
+        console.error('[ticker] 실패', error);
+      })
       .finally(() => {
+        stopTimer();
         running = false;
       });
   }, TICK_MS);

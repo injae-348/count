@@ -19,6 +19,7 @@ src/
   types/       클라이언트와 공유하는 메시지 타입
   server/      HTTP, 웹소켓, 1초 단위 전송
   redis/       접속자 수, 이모지 개수, 프로세스 간 전파
+  metrics/     Prometheus 지표
   db/          스키마와 저장소(다른 코드는 DB를 직접 부르지 않고 여기만 거침)
 drizzle/       DB 마이그레이션(자동 생성)
 loadtest/      k6 부하 테스트 시나리오
@@ -86,6 +87,44 @@ npm run dev
 
 - `tick`이 오지 않는 것은 정상입니다(변화가 없다는 뜻). 마지막으로 받은 `online`을 계속 표시하면 됩니다.
 - 연결이 끊기면 간격을 점점 늘려 가며 다시 연결합니다.
+
+## 지표(Prometheus)
+
+앱은 Prometheus 형식의 지표를 `/metrics`로 내보냅니다. 앱 포트와 다른 전용 포트(`METRICS_PORT`, 기본 9100)를 쓰기 때문에 Cloudflare Tunnel로 공개되는 주소에서는 보이지 않습니다.
+
+```bash
+curl http://localhost:9100/metrics
+```
+
+담는 내용은 개수와 시간뿐입니다.
+
+- 연결: 현재 연결 수, 받아들인 연결 누계, 거절한 연결 누계
+- 메시지: 처리 결과별 수신 누계, 퇴근 완료 누계
+- 방 상태: 전체 접속자 수
+- 1초 전송: 발행·전달 횟수, 실패 횟수, 처리 시간
+- Node.js 기본 지표: CPU, 메모리, 이벤트 루프 지연, GC
+
+지표는 프로세스별 값입니다. 앱 프로세스가 여러 개면 Prometheus에서 합쳐서 봅니다(전체 접속자 수는 모든 프로세스가 같은 값을 가지므로 합치지 않습니다).
+
+### 다른 서버의 Prometheus에서 가져갈 때
+
+기본 구성은 지표 포트도 호스트에 열지 않습니다. 다른 서버에서 가져가야 하면 `compose.metrics.yml`을 함께 씁니다.
+
+```bash
+docker compose -f docker-compose.yml -f compose.metrics.yml up -d
+```
+
+- `.env`의 `METRICS_BIND`에 서버의 사설망 주소를 넣습니다. 공인 주소로는 열지 않습니다.
+- 방화벽에서 이 포트는 모니터링 서버만 접근할 수 있게 제한합니다.
+
+Prometheus 설정 예:
+
+```yaml
+scrape_configs:
+  - job_name: get-off-work
+    static_configs:
+      - targets: ["<앱 서버 사설 주소>:9100"]
+```
 
 ## 부하 테스트
 
