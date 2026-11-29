@@ -1,0 +1,7 @@
+# 로컬 개발용: Redis만 띄운다. 앱은 `npm run dev`로 실행한다.
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379" # 내 컴퓨터에서만 접근 가능
