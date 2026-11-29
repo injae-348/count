@@ -21,6 +21,7 @@ src/
   redis/       접속자 수, 이모지 개수, 프로세스 간 전파
   db/          스키마와 저장소(다른 코드는 DB를 직접 부르지 않고 여기만 거침)
 drizzle/       DB 마이그레이션(자동 생성)
+loadtest/      k6 부하 테스트 시나리오
 ```
 
 ## 로컬 실행
@@ -85,6 +86,44 @@ npm run dev
 
 - `tick`이 오지 않는 것은 정상입니다(변화가 없다는 뜻). 마지막으로 받은 `online`을 계속 표시하면 됩니다.
 - 연결이 끊기면 간격을 점점 늘려 가며 다시 연결합니다.
+
+## 부하 테스트
+
+[k6](https://k6.io)로 "여러 명이 한 방에 접속해 기다리면서 가끔 이모지를 누르는" 상황을 만듭니다. 시나리오는 [loadtest/room.js](loadtest/room.js)에 있습니다.
+
+```bash
+k6 run -e WS_URL=ws://localhost:3000/ws -e VUS=100 loadtest/room.js
+```
+
+k6를 설치하지 않았다면 Docker로도 돌릴 수 있습니다.
+
+```bash
+docker run --rm -v "$PWD/loadtest":/lt:ro grafana/k6 run -e WS_URL=ws://host.docker.internal:3000/ws -e VUS=100 /lt/room.js
+```
+
+| 설정(`-e`)      | 기본값                   | 뜻                                                 |
+| --------------- | ------------------------ | -------------------------------------------------- |
+| `WS_URL`        | `ws://localhost:3000/ws` | 접속할 주소                                        |
+| `VUS`           | `100`                    | 동시 접속자 수                                     |
+| `RAMP`          | `30s`                    | 목표 인원까지 늘리는 시간                          |
+| `HOLD`          | `1m`                     | 목표 인원을 유지하는 시간                          |
+| `SESSION_S`     | `30`                     | 한 사람이 머무는 시간(초)                          |
+| `EMOJI_EVERY_S` | `3`                      | 한 사람이 이모지를 누르는 평균 간격(초)            |
+| `DONE_RATIO`    | `0`                      | 나갈 때 퇴근 완료를 보내는 비율(0~1)               |
+| `ORIGIN`        | 없음                     | 서버에 `ALLOWED_ORIGINS`를 설정했을 때 보낼 Origin |
+
+결과에서 볼 지표:
+
+- `room_connect_ok`: 접속 성공률
+- `room_dropped_early`: 서버 쪽에서 먼저 끊긴 비율
+- `room_hello_ms`: 접속부터 첫 메시지까지 걸린 시간
+- `room_tick_gap_ms`: 연속한 `tick` 사이 간격. 1초 근처여야 정상입니다.
+- `room_done_ms`: 퇴근 완료 응답 시간
+
+주의할 점:
+
+- 부하 테스트는 서버 내부망에서 돌립니다. Cloudflare Tunnel을 거쳐 돌리지 않습니다.
+- `DONE_RATIO`를 0보다 크게 주면 그날의 퇴근 완료 수에 테스트 숫자가 섞입니다. 운영 DB에는 쓰지 않습니다.
 
 ## 배포
 
