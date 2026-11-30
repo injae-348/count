@@ -24,6 +24,7 @@ src/
 drizzle/       DB 마이그레이션(자동 생성)
 loadtest/      k6 부하 테스트 시나리오
 web/           화면(React + Vite)
+monitoring/    모니터링 서버 구성(Prometheus, Grafana)
 ```
 
 ## 로컬 실행
@@ -151,6 +152,23 @@ scrape_configs:
       - targets: ["<앱 서버 사설 주소>:9100"]
 ```
 
+### 모니터링 서버
+
+`monitoring/` 폴더에 Prometheus와 Grafana를 한 번에 띄우는 구성이 있습니다. 앱 서버와 같은 사설망에 있는 다른 서버에서 씁니다.
+
+```bash
+cd monitoring
+cp .env.example .env
+cp targets.example.json targets.json
+docker compose up -d
+```
+
+- `.env`에 Grafana 관리자 비밀번호와 이 서버용 터널 토큰을 넣습니다. 앱 서버와는 다른 터널을 씁니다.
+- `targets.json`에 앱 서버의 사설 주소와 지표 포트를 넣습니다. 이 파일은 저장소에 올라가지 않습니다.
+- 호스트 포트는 열지 않습니다. Grafana는 터널로만 들어오고, Prometheus는 밖에서 닿을 수 없습니다.
+- Cloudflare 쪽에서 Grafana 주소의 서비스를 `http://grafana:3000`으로 지정하고, 접근 제어(Cloudflare Access)를 함께 거는 것을 권합니다.
+- "퇴근 카운트다운방" 대시보드가 자동으로 등록됩니다. 접속자 수, 연결과 메시지 처리량, 1초 전송 처리 시간, 이벤트 루프 지연, CPU와 메모리를 봅니다.
+
 ## 부하 테스트
 
 [k6](https://k6.io)로 "여러 명이 한 방에 접속해 기다리면서 가끔 이모지를 누르는" 상황을 만듭니다. 시나리오는 [loadtest/room.js](loadtest/room.js)에 있습니다.
@@ -187,6 +205,8 @@ docker run --rm -v "$PWD/loadtest":/lt:ro grafana/k6 run -e WS_URL=ws://host.doc
 주의할 점:
 
 - 부하 테스트는 서버 내부망에서 돌립니다. Cloudflare Tunnel을 거쳐 돌리지 않습니다.
+- 다른 서버에서 돌릴 때는 앱 서버에서 `compose.loadtest.yml`을 함께 써서 앱 포트를 사설 주소(`.env`의 `APP_BIND`)로만 엽니다. 테스트가 끝나면 이 파일 없이 다시 올려 포트를 닫습니다.
+- 서버에 `ALLOWED_ORIGINS`를 설정했다면 `-e ORIGIN=...`으로 허용된 주소 하나를 함께 줍니다.
 - `DONE_RATIO`를 0보다 크게 주면 그날의 퇴근 완료 수에 테스트 숫자가 섞입니다. 운영 DB에는 쓰지 않습니다.
 
 ## 배포

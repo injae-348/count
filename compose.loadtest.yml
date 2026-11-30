@@ -1,0 +1,8 @@
+# 선택 사항: 같은 사설망의 다른 서버에서 부하 테스트를 할 때만 함께 쓴다.
+#   docker compose -f docker-compose.yml -f compose.loadtest.yml up -d
+# APP_BIND에는 사설망 주소를 넣는다. 공인 주소나 0.0.0.0은 쓰지 않는다.
+# 테스트가 끝나면 이 파일 없이 다시 올려서 포트를 닫는다.
+services:
+  app:
+    ports:
+      - "${APP_BIND:-127.0.0.1}:3000:3000"

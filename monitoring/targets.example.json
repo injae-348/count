@@ -1,0 +1,6 @@
+[
+  {
+    "targets": ["<앱 서버 사설 주소>:9100"],
+    "labels": { "service": "get-off-work" }
+  }
+]
