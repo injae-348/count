@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { config } from './config/env.js';
-import { createClockoutRepository } from './db/clockoutRepository.js';
+import { createClockoutRepository, todayKst } from './db/clockoutRepository.js';
 import { createMetricsServer, metrics } from './metrics/index.js';
 import { Bus } from './redis/bus.js';
 import { createRedis } from './redis/client.js';
@@ -21,8 +21,8 @@ const presence = new Presence(redis, instanceId);
 const emojis = new EmojiStore(redis);
 const bus = new Bus(redis, redisSub, instanceId);
 
-// 마지막으로 전파된 접속자 수. 새 접속자의 hello에 쓴다.
-let lastOnline: number | null = null;
+// 마지막으로 전파된 숫자들. 새 접속자의 hello에 쓴다.
+let last: { online: number; doneToday: number } | null = null;
 
 const server = createHttpServer({
   async check() {
@@ -35,24 +35,31 @@ const hub = attachWebSocket(server, {
   emojis,
   clockouts,
   allowedOrigins: config.allowedOrigins,
-  async currentOnline() {
-    lastOnline ??= await presence.total();
-    return lastOnline;
+  async snapshot() {
+    if (!last) {
+      const [online, doneToday] = await Promise.all([
+        presence.total(),
+        clockouts.getCount(todayKst()),
+      ]);
+      last ??= { online, doneToday };
+    }
+    return last;
   },
 });
 
 await presence.start();
 await bus.onTick((payload) => {
   try {
-    lastOnline = (JSON.parse(payload) as ServerTickMessage).online;
+    const tick = JSON.parse(payload) as ServerTickMessage;
+    last = { online: tick.online, doneToday: tick.doneToday };
   } catch {
     return;
   }
-  metrics.online.set(lastOnline);
+  metrics.online.set(last.online);
   metrics.ticksBroadcast.inc();
   hub.broadcast(payload);
 });
-const ticker = startTicker({ bus, emojis, presence });
+const ticker = startTicker({ bus, emojis, presence, clockouts });
 
 server.listen(config.port, config.host, () => {
   console.log(`[server] ${config.host}:${config.port} 에서 대기 중`);

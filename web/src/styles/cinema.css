@@ -1,0 +1,275 @@
+/* 다크 모드: 짙은 남색 객석, 밝은 스크린, 호박색 포인트. */
+
+.cinema {
+  padding-left: 24px;
+  padding-right: 24px;
+  background: #15173a;
+  color: #f4f1ff;
+  font-family: "IBM Plex Sans KR", system-ui, sans-serif;
+}
+
+.cinema b {
+  font-family: "Space Grotesk", sans-serif;
+  font-weight: 700;
+  color: #ffb547;
+}
+
+.cinema__top {
+  padding-right: 64px; /* 오른쪽 위 토글 자리 */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.cinema__title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* 라이트 모드와 같은 모양의 퇴근 시간 버튼 */
+.cinema__pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 20px;
+  background: #262a5e;
+  color: #f4f1ff;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.cinema__pill:active {
+  background: #343a7a;
+}
+
+/* ── 스크린 ────────────────────────────────── */
+
+.cinema__screen {
+  margin-top: 12px;
+  min-height: 196px;
+  padding: 22px 20px 16px;
+  border-radius: 16px;
+  background: #fff4da;
+  color: #15173a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.cinema__screen-label {
+  font-size: 15px;
+  font-weight: 500;
+  color: #4a4770;
+}
+
+.cinema__clock {
+  font-family: "Space Grotesk", sans-serif;
+  font-weight: 700;
+  font-size: clamp(52px, 18vw, 72px);
+  line-height: 1.1;
+  letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cinema__chips {
+  margin-top: auto;
+  min-height: 30px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.cinema__chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 15px;
+  background: #15173a;
+  color: #f4f1ff;
+  font:
+    700 13px "Space Grotesk",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.cinema__chip--fire {
+  color: #ffb547;
+}
+
+.cinema__screen--done {
+  justify-content: center;
+  gap: 4px;
+}
+
+.cinema__done-title {
+  margin: 0;
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -1px;
+}
+
+/* 스크린에서 객석으로 퍼지는 빛 */
+.cinema__beam {
+  height: 44px;
+  margin: 0 -8px;
+  background: #1e2150;
+  clip-path: polygon(7% 0, 93% 0, 100% 100%, 0 100%);
+}
+
+/* ── 객석 ──────────────────────────────────── */
+
+.cinema__headline {
+  margin: 18px 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.cinema__headline-sub {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 400;
+  color: #b9b6f2;
+}
+
+.cinema__hall {
+  margin-top: 14px;
+  display: flex;
+  gap: 26px;
+}
+
+.cinema__block {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px 6px;
+}
+
+.cinema__seat {
+  display: block;
+  height: 24px;
+  border-radius: 9px 9px 4px 4px;
+  background: #262a5e;
+  transition: background-color 400ms ease-out;
+}
+
+.cinema__seat--waiting {
+  background: #8a6a3a;
+}
+
+.cinema__seat--cheer {
+  background: #ffb547;
+  transition-duration: 60ms;
+}
+
+.cinema__seat--mine {
+  background: #f4f1ff;
+  box-shadow:
+    0 0 0 3px #15173a,
+    0 0 0 5px #f4f1ff;
+}
+
+.cinema__seat--mine-cheer {
+  background: #ffb547;
+  box-shadow:
+    0 0 0 3px #15173a,
+    0 0 0 5px #ffb547;
+  transition-duration: 60ms;
+}
+
+.cinema__seat--left {
+  background: #15173a;
+  box-shadow: inset 0 0 0 2px #f4f1ff;
+}
+
+.cinema__legend {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 12px;
+  color: #b9b6f2;
+}
+
+.cinema__legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cinema__legend .cinema__seat {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px 4px 2px 2px;
+  box-shadow: none;
+}
+
+.cinema__legend .cinema__seat--left {
+  box-shadow: inset 0 0 0 2px #f4f1ff;
+}
+
+/* ── 응원 버튼 ─────────────────────────────── */
+
+.cinema__keys {
+  margin-top: auto;
+  padding-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cinema__key {
+  height: 64px;
+  border: 0;
+  border-radius: 18px;
+  background: #262a5e;
+  color: #d6d3ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 80ms ease-out;
+}
+
+.cinema__key--fire {
+  color: #ffb547;
+}
+
+.cinema__key:disabled {
+  opacity: 0.45;
+}
+
+.cinema__key:active:not(:disabled) {
+  transform: scale(0.92);
+  background: #343a7a;
+}
+
+.cinema__after {
+  margin-top: auto;
+  padding-top: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: #b9b6f2;
+}
+
+.cinema__after p {
+  margin: 0 0 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinema__seat,
+  .cinema__key,
+  .clear__key {
+    transition: none;
+  }
+}

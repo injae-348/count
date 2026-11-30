@@ -25,12 +25,16 @@ export type ClientMessage = ClientEmojiMessage | ClientDoneMessage;
 export interface ServerHelloMessage {
   t: 'hello';
   online: number;
+  /** 오늘(한국 시간) 퇴근 완료한 사람 수. */
+  doneToday: number;
 }
 
 /** 최대 1초에 한 번. 변화가 없으면 보내지 않는다. */
 export interface ServerTickMessage {
   t: 'tick';
   online: number;
+  /** 오늘(한국 시간) 퇴근 완료한 사람 수. */
+  doneToday: number;
   emojis: EmojiCounts;
 }
 

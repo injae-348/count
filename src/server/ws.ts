@@ -23,8 +23,8 @@ export interface WsDeps {
   emojis: EmojiStore;
   clockouts: ClockoutRepository;
   allowedOrigins: readonly string[];
-  /** 접속 직후 보낼 접속자 수. */
-  currentOnline(): Promise<number>;
+  /** 접속 직후 보낼 숫자들. */
+  snapshot(): Promise<{ online: number; doneToday: number }>;
 }
 
 export interface WsHub {
@@ -60,8 +60,11 @@ export function attachWebSocket(server: Server, deps: WsDeps): WsHub {
     deps.presence
       .join()
       .catch(logError('join'))
-      .then(() => deps.currentOnline())
-      .then((online) => send(ws, { t: 'hello', online: Math.max(1, online) }), logError('hello'));
+      .then(() => deps.snapshot())
+      .then(
+        ({ online, doneToday }) => send(ws, { t: 'hello', online: Math.max(1, online), doneToday }),
+        logError('hello'),
+      );
 
     ws.on('pong', () => {
       state.alive = true;

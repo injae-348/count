@@ -1,0 +1,223 @@
+/* 공통 틀과, 고른 디자인의 색을 따르는 퇴근 시간 화면·모드 토글. */
+
+:root {
+  --setup-bg: #f3f5f8;
+  --setup-card: #ffffff;
+  --setup-ink: #191f28;
+  --setup-soft: #6b7684;
+  --setup-accent: #2f6bff;
+  --setup-on-accent: #ffffff;
+  --setup-quiet: #e5e8eb;
+  --setup-font: "Noto Sans KR", system-ui, sans-serif;
+}
+
+:root[data-design="cinema"] {
+  --setup-bg: #15173a;
+  --setup-card: #262a5e;
+  --setup-ink: #f4f1ff;
+  --setup-soft: #b9b6f2;
+  --setup-accent: #ffb547;
+  --setup-on-accent: #15173a;
+  --setup-quiet: #262a5e;
+  --setup-font: "IBM Plex Sans KR", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--setup-bg);
+}
+
+body {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: 30rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 20px 20px calc(28px + env(safe-area-inset-bottom));
+}
+
+/* ── 설정 화면 ─────────────────────────────── */
+
+.setup {
+  background: var(--setup-bg);
+  color: var(--setup-ink);
+  font-family: var(--setup-font);
+}
+
+.setup__title {
+  margin: 56px 4px 0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.5px;
+}
+
+.setup__note {
+  margin: 10px 4px 0;
+  font-size: 15px;
+  color: var(--setup-soft);
+}
+
+.setup__card {
+  margin-top: 28px;
+  padding: 22px 20px;
+  border-radius: 24px;
+  background: var(--setup-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.setup__label {
+  font-size: 14px;
+  color: var(--setup-soft);
+}
+
+.setup__time {
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 2px solid var(--setup-accent);
+  border-radius: 0;
+  background: none;
+  color: var(--setup-ink);
+  color-scheme: light;
+  font: inherit;
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-design="cinema"] .setup__time {
+  color-scheme: dark;
+}
+
+.setup__quick {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.setup__chip {
+  height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--setup-bg);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.setup__chip[aria-pressed="true"] {
+  background: var(--setup-accent);
+  color: var(--setup-on-accent);
+}
+
+.setup__actions {
+  margin-top: auto;
+  padding-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.setup__primary,
+.setup__secondary {
+  width: 100%;
+  height: 56px;
+  border: 0;
+  border-radius: 18px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.setup__primary {
+  background: var(--setup-accent);
+  color: var(--setup-on-accent);
+}
+
+.setup__secondary {
+  background: var(--setup-quiet);
+}
+
+.setup__primary:active,
+.setup__secondary:active {
+  transform: scale(0.98);
+}
+
+/* ── 라이트·다크 토글 ──────────────────────── */
+
+/* 두 모드에서 똑같이 오른쪽 위에 둔다. 머리줄은 그만큼 자리를 비운다. */
+.mode-toggle {
+  position: absolute;
+  top: 24px;
+  right: 20px;
+  width: 60px;
+  height: 36px;
+  padding: 4px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--setup-card);
+  display: flex;
+}
+
+.mode-toggle__knob {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--setup-accent);
+  color: var(--setup-on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 160ms ease-out;
+}
+
+.mode-toggle[aria-checked="true"] .mode-toggle__knob {
+  transform: translateX(24px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-toggle__knob {
+    transition: none;
+  }
+}

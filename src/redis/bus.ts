@@ -2,7 +2,7 @@ import type { RedisClient } from './client.js';
 
 const TICK_CHANNEL = 'room:tick';
 const TICK_LOCK_KEY = 'tick:lock';
-const LAST_ONLINE_KEY = 'tick:last_online';
+const LAST_STATE_KEY = 'tick:last_state';
 
 /** 프로세스 간 전파(pub/sub)와 "이번 틱은 누가 보낼지" 정하는 락. */
 export class Bus {
@@ -30,9 +30,9 @@ export class Bus {
     return result === 'OK';
   }
 
-  /** 마지막으로 발행한 접속자 수를 바꾸고, 이전 값을 돌려준다(없으면 null). */
-  async swapLastOnline(online: number): Promise<number | null> {
-    const previous = await this.pub.set(LAST_ONLINE_KEY, online, 'GET');
-    return previous === null ? null : Number(previous);
+  /** 마지막으로 발행한 숫자들을 기록하고, 이전과 달라졌으면 true를 돌려준다. */
+  async stateChanged(state: string): Promise<boolean> {
+    const previous = await this.pub.set(LAST_STATE_KEY, state, 'GET');
+    return previous !== state;
   }
 }

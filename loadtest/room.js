@@ -101,7 +101,11 @@ export default function () {
     const now = Date.now();
     if (message.t === 'hello') {
       helloMs.add(now - startedAt);
-      if (!check(message, { 'hello: 접속자 수가 1 이상': (m) => m.online >= 1 }))
+      if (
+        !check(message, {
+          'hello: 접속자 수가 1 이상': (m) => m.online >= 1 && Number.isInteger(m.doneToday),
+        })
+      )
         badMessages.add(1);
     } else if (message.t === 'tick') {
       ticksReceived.add(1);
@@ -110,6 +114,7 @@ export default function () {
       const ok = check(message, {
         'tick: 숫자만 온다': (m) =>
           Number.isInteger(m.online) &&
+          Number.isInteger(m.doneToday) &&
           Object.entries(m.emojis).every(([k, v]) => EMOJIS.includes(k) && Number.isInteger(v)),
       });
       if (!ok) badMessages.add(1);
