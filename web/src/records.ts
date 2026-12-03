@@ -1,4 +1,4 @@
-import { ON_TIME_GRACE_MIN } from '@shared/messages';
+import { MAX_LATE_MIN, ON_TIME_GRACE_MIN } from '@shared/messages';
 import { isRegionId, type RegionId } from '@shared/regions';
 
 // 내 퇴근 기록. 서버에는 올리지 않고 이 기기에만 쌓는다.
@@ -31,17 +31,29 @@ export function clockText(now: Date = new Date()): string {
   return `${two(now.getHours())}:${two(now.getMinutes())}`;
 }
 
+const CLOCK_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DATE_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+/**
+ * 기록 하나가 올바른 모양인지 꼼꼼히 본다.
+ * 백업에서 가져온 내용은 남이 만든 파일일 수도 있어서, 모양이 조금이라도 다르면 받지 않는다.
+ */
 function isRecord(value: unknown): value is StampRecord {
   if (typeof value !== 'object' || value === null) return false;
   const record = value as Partial<StampRecord>;
   return (
     typeof record.date === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(record.date) &&
+    DATE_PATTERN.test(record.date) &&
     typeof record.target === 'string' &&
+    CLOCK_PATTERN.test(record.target) &&
     typeof record.at === 'string' &&
+    CLOCK_PATTERN.test(record.at) &&
     typeof record.late === 'number' &&
+    Number.isInteger(record.late) &&
+    Math.abs(record.late) <= MAX_LATE_MIN &&
     isRegionId(record.region) &&
-    (record.order === null || typeof record.order === 'number')
+    (record.order === null ||
+      (typeof record.order === 'number' && Number.isInteger(record.order) && record.order > 0))
   );
 }
 
@@ -153,4 +165,87 @@ export function grassWeeks(weeks: number, now: Date = new Date()): (string | nul
       return date > today ? null : dateKey(date);
     }),
   );
+}
+
+// ── 백업과 이전 ───────────────────────────────────
+// 기록은 이 기기에만 있어서, 기기를 바꿀 때 직접 옮길 수 있게 한다.
+
+const BACKUP_APP = 'clockout';
+const BACKUP_VERSION = 1;
+const CODE_PREFIX = 'CLOCKOUT1:';
+/** 가져올 수 있는 백업의 최대 크기(글자 수). 터무니없이 큰 입력은 읽지 않는다. */
+export const MAX_BACKUP_CHARS = 1_000_000;
+
+interface Backup {
+  app: typeof BACKUP_APP;
+  v: typeof BACKUP_VERSION;
+  exportedAt: string;
+  records: StampRecord[];
+}
+
+/** 지금 기기의 기록 전체를 백업 내용(JSON 글자)으로 만든다. */
+export function exportBackup(): string {
+  const backup: Backup = {
+    app: BACKUP_APP,
+    v: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    records: Object.values(loadRecords()).sort((x, y) => (x.date < y.date ? -1 : 1)),
+  };
+  return JSON.stringify(backup);
+}
+
+/** 백업 내용을 복사해 옮기기 쉬운 한 줄 코드로 바꾼다. 파일을 못 쓰는 환경을 위한 것이다. */
+export function backupCode(): string {
+  return CODE_PREFIX + btoa(exportBackup());
+}
+
+export interface ImportResult {
+  /** 새로 들어온 날 수 */
+  added: number;
+  /** 이 기기에 이미 있어서 그대로 둔 날 수 */
+  kept: number;
+}
+
+/**
+ * 백업(파일 내용이나 코드)을 읽어 이 기기의 기록에 합친다.
+ * 같은 날짜가 이미 있으면 이 기기의 것을 그대로 둔다. 알아볼 수 없는 백업이면 null을 돌려준다.
+ */
+export function importBackup(input: string): ImportResult | null {
+  const text = input.trim();
+  if (text.length === 0 || text.length > MAX_BACKUP_CHARS) return null;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text.startsWith(CODE_PREFIX) ? atob(text.slice(CODE_PREFIX.length)) : text);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== 'object' || parsed === null) return null;
+  const backup = parsed as Partial<Backup>;
+  if (backup.app !== BACKUP_APP || backup.v !== BACKUP_VERSION || !Array.isArray(backup.records)) {
+    return null;
+  }
+
+  const records = loadRecords();
+  let added = 0;
+  let kept = 0;
+  for (const candidate of backup.records as unknown[]) {
+    if (!isRecord(candidate)) continue;
+    if (records[candidate.date]) {
+      kept += 1;
+      continue;
+    }
+    // 아는 항목만 골라 담는다. 백업에 다른 값이 섞여 있어도 저장하지 않는다.
+    records[candidate.date] = {
+      date: candidate.date,
+      target: candidate.target,
+      at: candidate.at,
+      late: candidate.late,
+      region: candidate.region,
+      order: candidate.order,
+    };
+    added += 1;
+  }
+  if (added > 0) localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+  return { added, kept };
 }

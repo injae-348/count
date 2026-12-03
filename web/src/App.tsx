@@ -166,7 +166,16 @@ export function App() {
     );
   }
 
-  if (showRecords) return <Records onClose={() => setShowRecords(false)} />;
+  if (showRecords)
+    return (
+      <Records
+        onClose={() => {
+          // 기록을 가져왔을 수 있으니 오늘 도장을 다시 읽는다.
+          setRecord(todayRecord());
+          setShowRecords(false);
+        }}
+      />
+    );
 
   const recent: EmojiCounts = {};
   for (const burst of bursts) {

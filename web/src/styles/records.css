@@ -194,3 +194,95 @@
   height: 12px;
   border-radius: 4px;
 }
+
+/* ── 백업과 기기 옮기기 ────────────────────── */
+
+.backup {
+  display: block; /* details 안에서는 내용을 감싼 상자가 간격을 맡는다 */
+}
+
+.backup__body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.backup__body .records__label {
+  margin-top: 4px;
+}
+
+.backup__summary {
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.backup__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.backup__button {
+  height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.backup__button:disabled {
+  opacity: 0.45;
+}
+
+.backup__button--main {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* 파일 고르기: 진짜 입력은 감추고 버튼 모양의 라벨을 누르게 한다 */
+.backup__file {
+  position: relative;
+  cursor: pointer;
+}
+
+.backup__file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.backup__file:focus-within {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+
+.backup__code {
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.backup__code::placeholder {
+  color: var(--ink-soft);
+}
+
+.backup__status {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-mid);
+}
