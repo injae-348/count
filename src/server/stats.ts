@@ -17,20 +17,25 @@ export async function buildSnapshot(
   date: string,
 ): Promise<Snapshot> {
   const regions = Object.fromEntries(
-    REGION_IDS.map((region) => [region, { online: online[region], doneToday: 0, cheersToday: 0 }]),
+    REGION_IDS.map((region) => [
+      region,
+      { online: online[region], doneToday: 0, onTimeToday: 0, cheersToday: 0 },
+    ]),
   ) as Record<RegionId, RoomStats>;
 
   for (const row of await stats.readDay(date)) {
     if (!isRegionId(row.region)) continue;
     const target = regions[row.region];
     if (row.key === COUNTER.clockout) target.doneToday = row.value;
+    else if (row.key === COUNTER.onTime) target.onTimeToday = row.value;
     else if (row.key.startsWith(CHEER_PREFIX)) target.cheersToday += row.value;
   }
 
-  const all: RoomStats = { online: 0, doneToday: 0, cheersToday: 0 };
+  const all: RoomStats = { online: 0, doneToday: 0, onTimeToday: 0, cheersToday: 0 };
   for (const region of REGION_IDS) {
     all.online += regions[region].online;
     all.doneToday += regions[region].doneToday;
+    all.onTimeToday += regions[region].onTimeToday;
     all.cheersToday += regions[region].cheersToday;
   }
   return { regions, all };

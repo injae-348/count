@@ -1,7 +1,7 @@
 /* 라이트 모드: 밝은 바탕에 흰 카드, 파란 포인트. */
 
 .clear {
-  gap: 10px;
+  gap: 8px;
   background: var(--bg);
   color: var(--ink);
   font-family: "Noto Sans KR", system-ui, sans-serif;
@@ -46,7 +46,7 @@
 }
 
 .clear__card {
-  padding: 18px 22px;
+  padding: 16px 22px;
   border-radius: 24px;
   background: var(--surface);
   display: flex;
@@ -360,4 +360,53 @@
 .clear__stat small {
   font-size: 13px;
   color: var(--ink-soft);
+}
+
+/* ── 퇴근 도장 ─────────────────────────────── */
+
+.clear__stamp {
+  width: 100%;
+  height: 52px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 17px;
+  font-weight: 700;
+  transition: transform 80ms ease-out;
+}
+
+.clear__stamp--armed {
+  background: var(--ink);
+}
+
+.clear__stamp:active {
+  transform: scale(0.98);
+}
+
+.clear__clock--over,
+.clear__clock--over .clear__seconds,
+.clear__clock--over .clear__colon {
+  color: var(--warn);
+}
+
+/* 응원 버튼 위의 한 줄 자리 */
+.clear__send-line {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+}
+
+.clear__send-line .clear__chips {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.clear__send-line .clear__chip {
+  background: var(--surface);
+}
+
+.clear__card--slim {
+  padding-top: 12px;
+  padding-bottom: 12px;
 }

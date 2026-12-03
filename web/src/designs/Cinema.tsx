@@ -1,4 +1,5 @@
-import { EMOJI_KEYS } from '@shared/messages';
+import { EMOJI_KEYS, ON_TIME_GRACE_MIN } from '@shared/messages';
+import { resultText } from '../records';
 import { pad, people } from '../time';
 import {
   Bump,
@@ -11,10 +12,11 @@ import {
   isAlone,
   ModeToggle,
   ShareButton,
+  StampButton,
 } from './shared';
 
 // 객석: 가운데 통로를 둔 좌우 두 블록.
-const ROWS = 7;
+const ROWS = 6;
 const COLS = 10; // 왼쪽 5 + 오른쪽 5
 const SEATS = ROWS * COLS;
 const MY_SEAT = 3 * COLS + 6; // 넷째 줄, 오른쪽 블록 둘째 자리
@@ -92,13 +94,17 @@ export function Cinema(props: DesignProps) {
         <ModeToggle dark={props.dark} onToggle={props.onToggleMode} />
       </header>
 
-      {props.done ? <DoneScreen /> : <WaitingScreen {...props} />}
+      {props.done ? <DoneScreen {...props} /> : <WaitingScreen {...props} />}
       <div className="cinema__beam" aria-hidden="true" />
 
       <p className="cinema__headline" aria-live="polite">
         {props.done ? (
           doneToday === null ? (
             '오늘 자리를 뜬 사람을 세는 중이에요'
+          ) : props.record?.order ? (
+            <>
+              오늘 {props.regionName}에서 <b>{people(props.record.order)}</b>번째로 자리를 떴어요
+            </>
           ) : (
             <>
               오늘 {props.regionName}에서 <b>{people(doneToday)}</b>명이 자리를 떴어요
@@ -174,7 +180,10 @@ export function Cinema(props: DesignProps) {
             <b>
               <Bump value={props.here.doneToday}>{people(props.here.doneToday)}</Bump>
             </b>
-            명<small>전국 {people(props.all.doneToday)}명</small>
+            명
+            <small>
+              칼퇴 {people(props.here.onTimeToday)}명, 전국 {people(props.all.doneToday)}명
+            </small>
           </span>
           <span>
             오늘 응원 <b>{people(props.here.cheersToday)}</b>개
@@ -186,7 +195,7 @@ export function Cinema(props: DesignProps) {
       {props.done ? (
         <div className="cinema__after">
           {props.connected && online !== null && online > 1 && (
-            <p>객석에 {people(online - 1)}명이 남아 있어요.</p>
+            <p>객석에 아직 {people(online - 1)}명이 남아 있어요.</p>
           )}
           <p>내일 {props.time}에 다시 만나요</p>
         </div>
@@ -218,21 +227,30 @@ export function Cinema(props: DesignProps) {
   );
 }
 
-function WaitingScreen({ left, recent }: DesignProps) {
+function WaitingScreen({ left, overtime, recent, onStamp }: DesignProps) {
   const arrived = EMOJI_KEYS.filter((key) => (recent[key] ?? 0) > 0);
+  // 목표 시간 전에는 남은 시간을, 지난 뒤에는 흐른 시간을 보여 준다.
+  const shown = overtime ?? left;
+  const urgent = !overtime && left.totalMs <= 10_000;
   return (
     <section className="cinema__screen">
-      <span className="cinema__screen-label">퇴근까지</span>
-      <span
-        key={left.totalMs <= 10_000 ? left.seconds : 'steady'}
-        className={left.totalMs <= 10_000 ? 'cinema__clock bump' : 'cinema__clock'}
-        role="timer"
-        aria-label={`${left.hours}시간 ${left.minutes}분 ${left.seconds}초`}
-      >
-        {left.hours}:{pad(left.minutes)}:{pad(left.seconds)}
+      <span className="cinema__screen-label">
+        {overtime ? '퇴근 시간이 지났어요. 야근 중' : '퇴근까지'}
       </span>
+      <span
+        key={urgent ? shown.seconds : 'steady'}
+        className={`cinema__clock${overtime ? ' cinema__clock--over' : ''}${urgent ? ' bump' : ''}`}
+        role="timer"
+        aria-label={`${shown.hours}시간 ${shown.minutes}분 ${shown.seconds}초`}
+      >
+        {overtime && '+'}
+        {shown.hours}:{pad(shown.minutes)}:{pad(shown.seconds)}
+      </span>
+      <StampButton className="cinema__stamp" onStamp={onStamp} />
       <div className="cinema__chips" aria-live="polite">
-        {arrived.length === 0 && <span className="cinema__goal">0이 되면 다 같이 퇴근해요</span>}
+        {arrived.length === 0 && (
+          <span className="cinema__goal">목표보다 {ON_TIME_GRACE_MIN}분 안이면 칼퇴예요</span>
+        )}
         {arrived.map((key) => (
           <span key={key} className={`cinema__chip cinema__chip--${key}`}>
             <Icon name={key} size={15} />
@@ -245,11 +263,12 @@ function WaitingScreen({ left, recent }: DesignProps) {
   );
 }
 
-function DoneScreen() {
+function DoneScreen({ record }: DesignProps) {
+  if (!record) return null;
   return (
     <section className="cinema__screen cinema__screen--done">
-      <h1 className="cinema__done-title">퇴근했어요</h1>
-      <span className="cinema__screen-label">오늘 상영은 여기까지예요</span>
+      <h1 className="cinema__done-title">{record.at} 퇴근</h1>
+      <span className="cinema__screen-label">{resultText(record.late)}</span>
     </section>
   );
 }

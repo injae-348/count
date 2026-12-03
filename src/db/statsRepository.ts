@@ -7,8 +7,12 @@ import { dailyCounters } from './schema.js';
 
 /** 세는 항목. 날짜와 권역마다 따로 쌓인다. */
 export const COUNTER = {
-  /** 퇴근 완료한 사람 수. */
+  /** 퇴근 도장을 찍은 사람 수. */
   clockout: 'clockout',
+  /** 그중 칼퇴한 사람 수. */
+  onTime: 'on_time',
+  /** 목표보다 늦게 나온 시간의 합(분). 평균 야근 시간을 낼 때 쓴다. */
+  overtimeMinutes: 'overtime_minutes',
   /** 접속한 횟수(같은 사람이 다시 들어오면 또 센다). */
   visit: 'visit',
   /** 그날 동시에 가장 많이 접속해 있던 사람 수. */

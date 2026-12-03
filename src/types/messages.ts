@@ -5,6 +5,11 @@ import type { RegionId } from './regions.js';
 export const EMOJI_KEYS = ['fire', 'clap', 'cry', 'coffee', 'run'] as const;
 export type EmojiKey = (typeof EMOJI_KEYS)[number];
 
+/** 목표 시간에서 이만큼(분) 안에 도장을 찍으면 칼퇴로 센다. 목표보다 일찍 찍어도 칼퇴다. */
+export const ON_TIME_GRACE_MIN = 10;
+/** 도장에 실어 보내는 '목표와의 차이(분)'로 받아 주는 범위. 벗어나면 이 범위로 자른다. */
+export const MAX_LATE_MIN = 720;
+
 /** 종류별 개수. 0인 종류는 생략한다. */
 export type EmojiCounts = Partial<Record<EmojiKey, number>>;
 
@@ -12,8 +17,10 @@ export type EmojiCounts = Partial<Record<EmojiKey, number>>;
 export interface RoomStats {
   /** 지금 접속해 있는 사람 수. */
   online: number;
-  /** 오늘 퇴근 완료한 사람 수. */
+  /** 오늘 퇴근 도장을 찍은 사람 수. */
   doneToday: number;
+  /** 그중 칼퇴한 사람 수. */
+  onTimeToday: number;
   /** 오늘 보낸 응원 수(모든 종류 합계). */
   cheersToday: number;
 }
@@ -32,8 +39,10 @@ export interface ClientEmojiMessage {
   e: EmojiKey;
 }
 
+/** 퇴근 도장. late는 목표 시간과의 차이(분)다. 늦었으면 양수, 일찍 나왔으면 음수. */
 export interface ClientDoneMessage {
   t: 'done';
+  late: number;
 }
 
 export type ClientMessage = ClientEmojiMessage | ClientDoneMessage;
@@ -56,7 +65,7 @@ export interface ServerTickMessage {
   emojis: EmojiCounts;
 }
 
-/** 'done'에 대한 응답. here는 내 퇴근이 반영된, 내 권역의 오늘 퇴근 수다. */
+/** 'done'에 대한 응답. here는 내 권역에서 오늘 몇 번째로 도장을 찍었는지다. */
 export interface ServerDoneMessage {
   t: 'done';
   here: number;

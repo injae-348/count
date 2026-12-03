@@ -1,5 +1,6 @@
 import type { EmojiCounts, EmojiKey, RoomStats } from '@shared/messages';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import type { StampRecord } from '../records';
 import { people, type Remaining } from '../time';
 
 /** 한 번에 도착한 응원 묶음. 내가 누른 것은 mine=true로 바로 만든다. */
@@ -13,8 +14,16 @@ export interface Burst {
 /** 두 디자인이 똑같이 받는 값. 디자인은 이것을 어떻게 보여 줄지만 정한다. */
 export interface DesignProps {
   time: string;
+  /** 목표 시간까지 남은 시간. 지났으면 0이다. */
   left: Remaining;
+  /** 목표 시간이 지난 뒤 흐른 시간. 아직 안 지났으면 null. */
+  overtime: Remaining | null;
+  /** 오늘 도장을 찍었으면 true. */
   done: boolean;
+  /** 오늘 찍은 도장. 아직 안 찍었으면 null. */
+  record: StampRecord | null;
+  /** 퇴근 도장을 찍는다. */
+  onStamp(): void;
   connected: boolean;
   /** 들어와 있는 방(권역)의 이름. 예: '경기·인천' */
   regionName: string;
@@ -266,5 +275,31 @@ export function Bump({ value, children }: { value: number | string; children: Re
     <span key={value} className={mounted.current ? 'bump' : undefined}>
       {children}
     </span>
+  );
+}
+
+const ARMED_MS = 3000;
+
+/**
+ * 퇴근 도장 버튼. 하루에 한 번이고 취소가 없어서, 실수로 누르지 않도록 두 번 눌러야 찍힌다.
+ * 첫 번째로 누르면 잠깐 준비 상태가 되고, 그동안 한 번 더 누르면 찍힌다.
+ */
+export function StampButton({ className, onStamp }: { className: string; onStamp(): void }) {
+  const [armed, setArmed] = useState(false);
+
+  useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => setArmed(false), ARMED_MS);
+    return () => clearTimeout(timer);
+  }, [armed]);
+
+  return (
+    <button
+      type="button"
+      className={armed ? `${className} ${className}--armed` : className}
+      onClick={() => (armed ? onStamp() : setArmed(true))}
+    >
+      {armed ? '한 번 더 누르면 찍혀요' : '퇴근 도장 찍기'}
+    </button>
   );
 }

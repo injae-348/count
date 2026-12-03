@@ -3,7 +3,6 @@ import { isSidoId, type SidoId } from '@shared/regions';
 // 카운트다운은 전부 기기에서 계산한다. 서버는 남은 시간을 모른다.
 
 const TIME_KEY = 'clockout-time';
-const DONE_KEY = 'clockout-done';
 
 export function loadTime(): string | null {
   const value = localStorage.getItem(TIME_KEY);
@@ -40,25 +39,22 @@ export function remaining(time: string, now: Date): Remaining {
   };
 }
 
-export function todayKey(now: Date = new Date()): string {
-  return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+/** 목표 시간이 지난 뒤 흐른 시간(야근 시간). 아직 안 지났으면 null. */
+export function elapsed(time: string, now: Date): Remaining | null {
+  const totalMs = now.getTime() - targetToday(time, now).getTime();
+  if (totalMs < 0) return null;
+  const totalSeconds = Math.floor(totalMs / 1000);
+  return {
+    hours: Math.floor(totalSeconds / 3600),
+    minutes: Math.floor((totalSeconds % 3600) / 60),
+    seconds: totalSeconds % 60,
+    totalMs,
+  };
 }
 
-/** 오늘 이미 퇴근 완료를 보냈다면 그때 받은 숫자. 같은 날 다시 보내지 않기 위해 기억한다. */
-export function loadDoneCount(): number | null {
-  try {
-    const saved = JSON.parse(localStorage.getItem(DONE_KEY) ?? 'null') as {
-      day?: string;
-      count?: number;
-    } | null;
-    return saved?.day === todayKey() && typeof saved.count === 'number' ? saved.count : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveDoneCount(count: number): void {
-  localStorage.setItem(DONE_KEY, JSON.stringify({ day: todayKey(), count }));
+/** 지금 도장을 찍으면 목표와 몇 분 차이인지. 늦었으면 양수, 이르면 음수. */
+export function lateMinutes(time: string, now: Date): number {
+  return Math.trunc((now.getTime() - targetToday(time, now).getTime()) / 60_000);
 }
 
 export type Design = 'clear' | 'cinema';

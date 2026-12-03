@@ -26,6 +26,8 @@ const isStats = (s) =>
   s &&
   Number.isInteger(s.online) &&
   Number.isInteger(s.doneToday) &&
+  Number.isInteger(s.onTimeToday) &&
+  s.onTimeToday <= s.doneToday &&
   Number.isInteger(s.cheersToday);
 
 const connectOk = new Rate('room_connect_ok'); // 접속 성공률
@@ -91,7 +93,8 @@ export default function () {
         clearTimeout(emojiTimer);
         if (Math.random() < DONE_RATIO) {
           doneSentAt = Date.now();
-          ws.send(JSON.stringify({ t: 'done' }));
+          // 일찍 나온 사람부터 한 시간 야근한 사람까지 섞는다.
+          ws.send(JSON.stringify({ t: 'done', late: Math.floor(Math.random() * 75) - 15 }));
           setTimeout(() => ws.close(), 1000); // 응답을 받을 시간을 준다.
         } else {
           ws.close();

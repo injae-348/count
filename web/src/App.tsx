@@ -4,18 +4,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Cinema } from './designs/Cinema';
 import { Clear } from './designs/Clear';
 import type { Burst, DesignProps } from './designs/shared';
+import { clockText, dateKey, type StampRecord, saveRecord, todayRecord } from './records';
 import { TimeSetup } from './Setup';
 import {
   type Design,
+  elapsed,
   hasCheered,
+  lateMinutes,
   loadDesign,
-  loadDoneCount,
   loadSido,
   loadTime,
   markCheered,
   remaining,
   saveDesign,
-  saveDoneCount,
   saveSido,
   saveTime,
 } from './time';
@@ -37,6 +38,7 @@ export function App() {
   const [now, setNow] = useState(() => Date.now());
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [firstTime, setFirstTime] = useState(() => !hasCheered());
+  const [record, setRecord] = useState<StampRecord | null>(todayRecord);
 
   const nextId = useRef(0);
   const ownPending = useRef<Partial<Record<EmojiKey, number>>>({});
@@ -74,17 +76,43 @@ export function App() {
   }, []);
 
   const left = time ? remaining(time, new Date(now)) : null;
-  const done = left !== null && left.totalMs === 0;
+  // 목표 시간이 지나도 자동으로 끝나지 않는다. 도장을 찍을 때까지 야근 시간이 올라간다.
+  const overtime = time ? elapsed(time, new Date(now)) : null;
+  // 날짜가 바뀌면 어제 도장은 오늘 것이 아니다.
+  const stamped = record && record.date === dateKey(new Date(now)) ? record : null;
 
-  // 퇴근 시간이 되면 하루에 한 번만 퇴근 완료를 보낸다.
-  useEffect(() => {
-    if (done && loadDoneCount() === null) room.sendDone();
-  }, [done, room.sendDone]);
+  const stamp = useCallback(() => {
+    if (!time || !sido || todayRecord()) return;
+    const at = new Date();
+    const fresh: StampRecord = {
+      date: dateKey(at),
+      target: time,
+      at: clockText(at),
+      late: lateMinutes(time, at),
+      region: regionOfSido(sido),
+      order: null,
+    };
+    saveRecord(fresh);
+    setRecord(fresh);
+    room.sendDone(fresh.late);
+  }, [time, sido, room.sendDone]);
 
-  // 기록됐다는 응답을 받으면 오늘은 다시 보내지 않도록 기기에 남긴다.
+  // 서버가 순번을 알려 주면 오늘 기록에 채운다.
   useEffect(() => {
-    if (room.doneAcked && room.here) saveDoneCount(room.here.doneToday);
-  }, [room.doneAcked, room.here]);
+    if (room.doneOrder === null) return;
+    const current = todayRecord();
+    if (!current || current.order !== null) return;
+    const filled = { ...current, order: room.doneOrder };
+    saveRecord(filled);
+    setRecord(filled);
+  }, [room.doneOrder]);
+
+  // 도장은 찍었는데 순번을 못 받은 채 닫았다면, 다시 열었을 때 한 번 더 보낸다.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 처음 한 번만 확인한다.
+  useEffect(() => {
+    const current = todayRecord();
+    if (current && current.order === null) room.sendDone(current.late);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.design = design;
@@ -135,7 +163,10 @@ export function App() {
   const props: DesignProps = {
     time,
     left,
-    done,
+    overtime,
+    done: stamped !== null,
+    record: stamped,
+    onStamp: stamp,
     connected: room.connected,
     regionName: regionName(room.region ?? regionOfSido(sido)),
     here: room.here,

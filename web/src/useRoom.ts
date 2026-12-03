@@ -21,11 +21,12 @@ export interface Room {
   here: RoomStats | null;
   /** 전국 합계. 아직 모르면 null. */
   all: RoomStats | null;
-  /** 내 퇴근 완료가 기록됐으면 true. */
-  doneAcked: boolean;
+  /** 내 도장이 기록됐으면, 내 권역에서 몇 번째인지. 아직이면 null. */
+  doneOrder: number | null;
   /** 보냈으면 true. 너무 빨리 눌러서 건너뛰었으면 false. */
   sendEmoji(key: EmojiKey): boolean;
-  sendDone(): void;
+  /** 퇴근 도장을 보낸다. late는 목표 시간과의 차이(분). 끊겨 있으면 다시 붙었을 때 보낸다. */
+  sendDone(late: number): void;
 }
 
 /**
@@ -37,10 +38,10 @@ export function useRoom(sido: SidoId | null, onEmojis: (counts: EmojiCounts) => 
   const [region, setRegion] = useState<RegionId | null>(null);
   const [here, setHere] = useState<RoomStats | null>(null);
   const [all, setAll] = useState<RoomStats | null>(null);
-  const [doneAcked, setDoneAcked] = useState(false);
+  const [doneOrder, setDoneOrder] = useState<number | null>(null);
 
   const socket = useRef<WebSocket | null>(null);
-  const wantsDone = useRef(false);
+  const pendingLate = useRef<number | null>(null);
   const taps = useRef<number[]>([]);
   const emojiHandler = useRef(onEmojis);
   emojiHandler.current = onEmojis;
@@ -60,7 +61,7 @@ export function useRoom(sido: SidoId | null, onEmojis: (counts: EmojiCounts) => 
       ws.onopen = () => {
         retryMs = 1000;
         setConnected(true);
-        if (wantsDone.current) send(ws, { t: 'done' });
+        if (pendingLate.current !== null) send(ws, { t: 'done', late: pendingLate.current });
       };
       ws.onmessage = (event) => {
         let message: ServerMessage;
@@ -78,8 +79,8 @@ export function useRoom(sido: SidoId | null, onEmojis: (counts: EmojiCounts) => 
           setAll(message.all);
           emojiHandler.current(message.emojis);
         } else if (message.t === 'done') {
-          wantsDone.current = false;
-          setDoneAcked(true);
+          pendingLate.current = null;
+          setDoneOrder(message.here);
           const count = message.here;
           setHere((current) => (current ? { ...current, doneToday: count } : current));
         }
@@ -115,14 +116,14 @@ export function useRoom(sido: SidoId | null, onEmojis: (counts: EmojiCounts) => 
     return true;
   }, []);
 
-  const sendDone = useCallback(() => {
-    if (wantsDone.current) return;
-    wantsDone.current = true;
+  const sendDone = useCallback((late: number) => {
+    if (pendingLate.current !== null) return;
+    pendingLate.current = late;
     const ws = socket.current;
     if (ws?.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ t: 'done' } satisfies ClientMessage));
+      ws.send(JSON.stringify({ t: 'done', late } satisfies ClientMessage));
     }
   }, []);
 
-  return { connected, region, here, all, doneAcked, sendEmoji, sendDone };
+  return { connected, region, here, all, doneOrder, sendEmoji, sendDone };
 }

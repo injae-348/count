@@ -1,4 +1,5 @@
-import { EMOJI_KEYS } from '@shared/messages';
+import { EMOJI_KEYS, ON_TIME_GRACE_MIN } from '@shared/messages';
+import { resultText } from '../records';
 import { pad, people } from '../time';
 import {
   Bump,
@@ -10,6 +11,7 @@ import {
   isAlone,
   ModeToggle,
   ShareButton,
+  StampButton,
 } from './shared';
 
 /** 라이트 모드: 밝은 바탕에 카드 세 장. */
@@ -32,34 +34,44 @@ export function Clear(props: DesignProps) {
 }
 
 function Waiting(props: DesignProps) {
-  const { left, connected, here, all, regionName, recent, press, firstTime } = props;
+  const { left, overtime, connected, here, all, regionName, recent, press, firstTime, onStamp } =
+    props;
   const online = here?.online ?? null;
   const arrived = EMOJI_KEYS.filter((key) => (recent[key] ?? 0) > 0);
   const alone = isAlone(props);
   const cheer = cheerLine(props);
+  // 목표 시간 전에는 남은 시간을, 지난 뒤에는 흐른 시간을 보여 준다.
+  const shown = overtime ?? left;
+  const urgent = !overtime && left.totalMs <= 10_000;
 
   return (
     <>
       <section className="clear__card">
-        <span className="clear__label">퇴근까지 남은 시간</span>
+        <span className="clear__label">
+          {overtime ? '퇴근 시간이 지났어요. 야근 중' : '퇴근까지 남은 시간'}
+        </span>
         <div
-          className="clear__clock"
+          className={overtime ? 'clear__clock clear__clock--over' : 'clear__clock'}
           role="timer"
-          aria-label={`${left.hours}시간 ${left.minutes}분 ${left.seconds}초`}
+          aria-label={`${shown.hours}시간 ${shown.minutes}분 ${shown.seconds}초`}
         >
-          <span>{pad(left.hours)}</span>
+          {overtime && <span>+</span>}
+          <span>{pad(shown.hours)}</span>
           <span className="clear__colon">:</span>
-          <span>{pad(left.minutes)}</span>
+          <span>{pad(shown.minutes)}</span>
           <span className="clear__colon">:</span>
           {/* 마지막 10초는 초가 바뀔 때마다 한 번씩 뛴다. */}
           <span
-            key={left.totalMs <= 10_000 ? left.seconds : 'steady'}
-            className={left.totalMs <= 10_000 ? 'clear__seconds bump' : 'clear__seconds'}
+            key={urgent ? shown.seconds : 'steady'}
+            className={urgent ? 'clear__seconds bump' : 'clear__seconds'}
           >
-            {pad(left.seconds)}
+            {pad(shown.seconds)}
           </span>
         </div>
-        <span className="clear__goal">0이 되면 오늘 퇴근한 사람들과 같이 퇴근해요</span>
+        <StampButton className="clear__stamp" onStamp={onStamp} />
+        <span className="clear__goal">
+          나갈 때 찍어요. 목표보다 {ON_TIME_GRACE_MIN}분 안이면 칼퇴예요.
+        </span>
       </section>
 
       <section className="clear__card clear__card--row">
@@ -93,7 +105,9 @@ function Waiting(props: DesignProps) {
             <b>
               <Bump value={here.doneToday}>{people(here.doneToday)}명</Bump>
             </b>
-            <small>전국 {people(all.doneToday)}명</small>
+            <small>
+              칼퇴 {people(here.onTimeToday)}명, 전국 {people(all.doneToday)}명
+            </small>
           </div>
           <div className="clear__stat">
             <span className="clear__label">오늘 응원</span>
@@ -103,36 +117,37 @@ function Waiting(props: DesignProps) {
         </section>
       )}
 
-      <section className="clear__card" aria-live="polite">
-        <span className="clear__label">
-          {alone && arrived.length === 0 ? '동료 부르기' : '방금 도착한 응원'}
-        </span>
-        {arrived.length === 0 && alone ? (
+      {alone && arrived.length === 0 && (
+        <section className="clear__card clear__card--slim">
           <div className="clear__invite">
             <span className="clear__quiet">링크를 보내 같이 기다려요</span>
             <ShareButton className="clear__share" />
           </div>
-        ) : arrived.length === 0 ? (
-          <span className="clear__quiet">아직 조용해요. 먼저 보내 볼까요?</span>
-        ) : (
-          <div className="clear__chips">
-            {arrived.map((key) => (
-              <span key={key} className={`clear__chip clear__chip--${key}`}>
-                <Icon name={key} size={16} />
-                {EMOJI_LABEL[key]} {people(recent[key] ?? 0)}
-              </span>
-            ))}
-          </div>
-        )}
-      </section>
+        </section>
+      )}
 
       <div className="clear__send">
-        <span
-          className={cheer.sent ? 'clear__send-label clear__send-label--sent' : 'clear__send-label'}
-          aria-live="polite"
-        >
-          {cheer.text}
-        </span>
+        {/* 한 줄 자리: 방금 보낸 확인 > 방금 도착한 응원 > 권하는 말 순으로 보여 준다. */}
+        <div className="clear__send-line" aria-live="polite">
+          {cheer.sent || arrived.length === 0 ? (
+            <span
+              className={
+                cheer.sent ? 'clear__send-label clear__send-label--sent' : 'clear__send-label'
+              }
+            >
+              {cheer.text}
+            </span>
+          ) : (
+            <div className="clear__chips">
+              {arrived.map((key) => (
+                <span key={key} className={`clear__chip clear__chip--${key}`}>
+                  <Icon name={key} size={16} />
+                  {people(recent[key] ?? 0)}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="clear__keys">
           {EMOJI_KEYS.map((key, index) => (
             <div key={key} className="clear__key-wrap">
@@ -152,40 +167,43 @@ function Waiting(props: DesignProps) {
   );
 }
 
-function Done({ time, here, all, regionName, connected }: DesignProps) {
-  const doneToday = here?.doneToday ?? null;
+function Done({ time, record, here, all, regionName, connected }: DesignProps) {
   const online = here?.online ?? null;
+  if (!record) return null;
   return (
     <>
       <section className="clear__card clear__card--done">
         <span className="clear__check">
           <Icon name="check" size={38} weight={2.6} />
         </span>
-        <h1 className="clear__done-title">퇴근했어요</h1>
-        <p className="clear__done-sub">오늘도 고생 많았어요.</p>
+        <h1 className="clear__done-title">{record.at} 퇴근</h1>
+        <p className="clear__done-sub">{resultText(record.late)}</p>
       </section>
 
       <section className="clear__card">
-        <span className="clear__label">오늘 {regionName}에서 같이 퇴근한 사람</span>
+        <span className="clear__label">오늘 {regionName}에서</span>
         <span className="clear__big">
-          {doneToday === null ? (
-            '세는 중'
+          {record.order === null ? (
+            '순번 받는 중'
           ) : (
             <>
-              {people(doneToday)}
-              <small>명</small>
+              {people(record.order)}
+              <small>번째 퇴근</small>
             </>
           )}
         </span>
-        {all && (
-          <span className="clear__ahead">전국에서는 {people(all.doneToday)}명이 퇴근했어요</span>
+        {here && all && (
+          <span className="clear__ahead">
+            지금까지 {regionName} {people(here.doneToday)}명, 전국 {people(all.doneToday)}명이
+            퇴근했어요
+          </span>
         )}
       </section>
 
       {connected && online !== null && online > 1 && (
         <section className="clear__card clear__card--row">
           <div className="clear__stack">
-            <span className="clear__label">아직 기다리는 사람</span>
+            <span className="clear__label">아직 못 나간 사람</span>
             <span className="clear__count clear__count--small">{people(online - 1)}명</span>
           </div>
           <span className="clear__label">조금만 더 힘내요</span>

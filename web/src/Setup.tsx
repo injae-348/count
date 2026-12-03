@@ -15,6 +15,8 @@ const QUICK_TIMES = ['17:00', '17:30', '18:00', '18:30', '19:00'];
 const ROOMS_REFRESH_MS = 5000;
 /** 전국 접속자가 이보다 적으면 지도에 접속자 대신 오늘 퇴근한 사람 수를 보여 준다(빈 지도 방지). */
 const QUIET_BELOW = 5;
+/** 그날 도장이 이만큼은 쌓인 방만 칼퇴율 순위에 올린다. 사용자가 늘면 올린다. */
+const RANK_MIN_STAMPS = 10;
 const BUBBLE_MIN = 56; // px. 사람이 없는 방의 원 크기
 const BUBBLE_MAX = 88; // px. 가장 붐비는 방의 원 크기
 /** 지도 위 원의 중심(가로 %, 세로 %). 권역을 한반도에서의 위치대로 놓는다. */
@@ -172,11 +174,26 @@ function RegionStep({
   const largest = Math.max(1, ...REGIONS.map((item) => countFor(item.id)));
   const sidos = region ? SIDOS.filter((item) => item.region === region) : [];
 
-  // 숫자가 있는 방 중에서 많은 순으로 세 곳.
-  const top3 = REGIONS.map((item) => ({ ...item, value: countFor(item.id) }))
+  // 순위는 칼퇴율로 매긴다. 인원수로 매기면 인구가 많은 지역만 늘 1등이기 때문이다.
+  // 도장이 너무 적은 방은 한두 명으로 비율이 튀어서 순위에서 뺀다.
+  const byRate = rooms
+    ? REGIONS.map((item) => {
+        const { doneToday, onTimeToday } = rooms.regions[item.id];
+        return { ...item, doneToday, rate: doneToday > 0 ? onTimeToday / doneToday : 0 };
+      })
+        .filter((item) => item.doneToday >= RANK_MIN_STAMPS)
+        .sort((x, y) => y.rate - x.rate || y.doneToday - x.doneToday)
+        .slice(0, 3)
+        .map((item) => ({ ...item, text: `${Math.round(item.rate * 100)}%` }))
+    : [];
+  // 칼퇴율을 낼 만큼 도장이 쌓이지 않았으면, 지도에 보여 주는 숫자가 큰 순으로 대신한다.
+  const byCount = REGIONS.map((item) => ({ ...item, value: countFor(item.id) }))
     .filter((item) => item.value > 0)
     .sort((x, y) => y.value - x.value)
-    .slice(0, 3);
+    .slice(0, 3)
+    .map((item) => ({ ...item, text: `${people(item.value)}명` }));
+  const ranked = byRate.length > 0;
+  const top3 = ranked ? byRate : byCount;
 
   return (
     <>
@@ -247,7 +264,11 @@ function RegionStep({
       {top3.length > 0 && (
         <div className="rank">
           <span className="setup__label">
-            {quiet ? '오늘 퇴근한 사람이 많은 방' : '지금 가장 붐비는 방'}
+            {ranked
+              ? '오늘 칼퇴율이 높은 방'
+              : quiet
+                ? '오늘 퇴근한 사람이 많은 방'
+                : '지금 가장 붐비는 방'}
           </span>
           <ol className="rank__list">
             {top3.map((item, index) => (
@@ -260,7 +281,7 @@ function RegionStep({
                 >
                   <b>{index + 1}</b>
                   <span className="rank__name">{item.name}</span>
-                  <span className="rank__count">{people(item.value)}명</span>
+                  <span className="rank__count">{item.text}</span>
                 </button>
               </li>
             ))}

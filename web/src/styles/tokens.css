@@ -31,6 +31,9 @@
   --cheer-coffee: #8d5b2e;
   --cheer-run: #1f9d55;
 
+  /* 경고: 목표 시간을 넘긴 야근 시계 */
+  --warn: #c2410c;
+
   --font: "Noto Sans KR", system-ui, sans-serif;
 }
 

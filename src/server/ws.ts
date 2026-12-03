@@ -4,7 +4,13 @@ import { COUNTER, type StatsRepository, todayKst } from '../db/statsRepository.j
 import { metrics } from '../metrics/index.js';
 import type { PendingCounters } from '../redis/counters.js';
 import type { Presence } from '../redis/presence.js';
-import { isEmojiKey, type ServerMessage, type ServerTickMessage } from '../types/messages.js';
+import {
+  isEmojiKey,
+  MAX_LATE_MIN,
+  ON_TIME_GRACE_MIN,
+  type ServerMessage,
+  type ServerTickMessage,
+} from '../types/messages.js';
 import { isSidoId, REGION_IDS, type RegionId, regionOfSido } from '../types/regions.js';
 import type { Snapshot, TickBroadcast } from './stats.js';
 
@@ -119,7 +125,7 @@ export function attachWebSocket(server: Server, deps: WsDeps): WsHub {
       return 'invalid';
     }
     if (typeof message !== 'object' || message === null) return 'invalid';
-    const { t, e } = message as { t?: unknown; e?: unknown };
+    const { t, e, late } = message as { t?: unknown; e?: unknown; late?: unknown };
 
     if (t === 'emoji' && isEmojiKey(e)) {
       deps.counters.add(state.region, COUNTER.cheer(e));
@@ -127,11 +133,15 @@ export function attachWebSocket(server: Server, deps: WsDeps): WsHub {
     }
     if (t === 'done') {
       // 연결당 한 번만 센다.
-      if (state.done) return 'invalid';
+      if (state.done || typeof late !== 'number' || !Number.isFinite(late)) return 'invalid';
       state.done = true;
+      const lateMin = Math.max(-MAX_LATE_MIN, Math.min(MAX_LATE_MIN, Math.round(late)));
       deps.stats.increment(todayKst(), state.region, COUNTER.clockout).then(
         (here) => {
           metrics.clockouts.inc();
+          // 칼퇴 여부와 늦은 시간은 다음 틱에 묶어서 기록한다.
+          if (lateMin <= ON_TIME_GRACE_MIN) deps.counters.add(state.region, COUNTER.onTime);
+          if (lateMin > 0) deps.counters.add(state.region, COUNTER.overtimeMinutes, lateMin);
           send(ws, { t: 'done', here });
         },
         (error) => {
