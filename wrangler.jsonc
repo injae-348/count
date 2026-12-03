@@ -1,0 +1,8 @@
+{
+  // 화면(web/dist)을 Cloudflare에 정적 파일로 올리는 설정. 서버 코드는 포함하지 않는다.
+  "name": "count",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./web/dist"
+  }
+}
