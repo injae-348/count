@@ -90,3 +90,67 @@ export function resultText(late: number): string {
   if (isOnTime(late)) return `목표보다 ${minutesText(late)} 뒤에 나왔어요. 칼퇴 성공`;
   return `목표보다 ${minutesText(late)} 늦게 나왔어요`;
 }
+
+// ── 요약 ─────────────────────────────────────────
+
+export interface Summary {
+  /** 이번 달에 칼퇴한 날 수 */
+  onTimeThisMonth: number;
+  /** 이번 달에 도장을 찍은 날 수 */
+  stampsThisMonth: number;
+  /** 이번 달에 칼퇴하지 못한 날의 늦은 시간 합(분) */
+  overtimeThisMonth: number;
+  /** 가장 최근 도장부터 거슬러 올라가며 이어진 칼퇴 일수. 도장이 없는 날은 건너뛴다. */
+  streak: number;
+}
+
+export function summarize(records: Record<string, StampRecord>, now: Date = new Date()): Summary {
+  const month = dateKey(now).slice(0, 7);
+  const sorted = Object.values(records).sort((x, y) => (x.date < y.date ? 1 : -1));
+
+  let streak = 0;
+  for (const record of sorted) {
+    if (!isOnTime(record.late)) break;
+    streak += 1;
+  }
+
+  const thisMonth = sorted.filter((record) => record.date.startsWith(month));
+  return {
+    onTimeThisMonth: thisMonth.filter((record) => isOnTime(record.late)).length,
+    stampsThisMonth: thisMonth.length,
+    // 칼퇴로 친 날의 몇 분은 야근으로 세지 않는다.
+    overtimeThisMonth: thisMonth.reduce(
+      (sum, record) => sum + (isOnTime(record.late) ? 0 : record.late),
+      0,
+    ),
+    streak,
+  };
+}
+
+/** 잔디 한 칸의 진하기. 0은 도장 없음, 4는 칼퇴, 야근은 길수록 옅다. */
+export function grassLevel(record: StampRecord | undefined): 0 | 1 | 2 | 3 | 4 {
+  if (!record) return 0;
+  if (isOnTime(record.late)) return 4;
+  if (record.late <= 30) return 3;
+  if (record.late <= 90) return 2;
+  return 1;
+}
+
+/**
+ * 잔디에 그릴 날짜들. 오늘이 든 주를 마지막 열로, 주마다 월요일부터 일요일까지 한 열이다.
+ * 오늘보다 뒤의 날은 null로 채운다.
+ */
+export function grassWeeks(weeks: number, now: Date = new Date()): (string | null)[][] {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const mondayOffset = (today.getDay() + 6) % 7; // 월요일을 0으로
+  const start = new Date(today);
+  start.setDate(today.getDate() - mondayOffset - (weeks - 1) * 7);
+
+  return Array.from({ length: weeks }, (_, week) =>
+    Array.from({ length: 7 }, (_, day) => {
+      const date = new Date(start);
+      date.setDate(start.getDate() + week * 7 + day);
+      return date > today ? null : dateKey(date);
+    }),
+  );
+}

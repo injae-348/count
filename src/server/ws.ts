@@ -141,7 +141,7 @@ export function attachWebSocket(server: Server, deps: WsDeps): WsHub {
           metrics.clockouts.inc();
           // 칼퇴 여부와 늦은 시간은 다음 틱에 묶어서 기록한다.
           if (lateMin <= ON_TIME_GRACE_MIN) deps.counters.add(state.region, COUNTER.onTime);
-          if (lateMin > 0) deps.counters.add(state.region, COUNTER.overtimeMinutes, lateMin);
+          else deps.counters.add(state.region, COUNTER.overtimeMinutes, lateMin);
           send(ws, { t: 'done', here });
         },
         (error) => {

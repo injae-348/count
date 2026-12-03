@@ -1,10 +1,19 @@
 import { EMOJI_KEYS, type EmojiCounts, type EmojiKey } from '@shared/messages';
 import { regionName, regionOfSido, type SidoId } from '@shared/regions';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Cinema } from './designs/Cinema';
 import { Clear } from './designs/Clear';
 import type { Burst, DesignProps } from './designs/shared';
-import { clockText, dateKey, type StampRecord, saveRecord, todayRecord } from './records';
+import { Records } from './RecordsScreen';
+import {
+  clockText,
+  dateKey,
+  loadRecords,
+  type StampRecord,
+  saveRecord,
+  summarize,
+  todayRecord,
+} from './records';
 import { TimeSetup } from './Setup';
 import {
   type Design,
@@ -35,6 +44,7 @@ export function App() {
   const [sido, setSido] = useState<SidoId | null>(loadSido);
   const [design, setDesign] = useState<Design>(() => loadDesign() ?? systemDesign());
   const [editingTime, setEditingTime] = useState(false);
+  const [showRecords, setShowRecords] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [firstTime, setFirstTime] = useState(() => !hasCheered());
@@ -80,6 +90,10 @@ export function App() {
   const overtime = time ? elapsed(time, new Date(now)) : null;
   // 날짜가 바뀌면 어제 도장은 오늘 것이 아니다.
   const stamped = record && record.date === dateKey(new Date(now)) ? record : null;
+
+  // 연속 칼퇴는 도장이 바뀔 때만 다시 센다.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: record가 바뀌면 기기 기록도 바뀐 것이다.
+  const streak = useMemo(() => summarize(loadRecords()).streak, [record]);
 
   const stamp = useCallback(() => {
     if (!time || !sido || todayRecord()) return;
@@ -152,6 +166,8 @@ export function App() {
     );
   }
 
+  if (showRecords) return <Records onClose={() => setShowRecords(false)} />;
+
   const recent: EmojiCounts = {};
   for (const burst of bursts) {
     for (const key of EMOJI_KEYS) {
@@ -166,6 +182,7 @@ export function App() {
     overtime,
     done: stamped !== null,
     record: stamped,
+    streak,
     onStamp: stamp,
     connected: room.connected,
     regionName: regionName(room.region ?? regionOfSido(sido)),
@@ -177,6 +194,7 @@ export function App() {
     press,
     firstTime,
     onEditTime: () => setEditingTime(true),
+    onOpenRecords: () => setShowRecords(true),
     dark: design === 'cinema',
     onToggleMode: () => {
       const next: Design = design === 'cinema' ? 'clear' : 'cinema';

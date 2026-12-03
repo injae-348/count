@@ -19,7 +19,9 @@ export function Clear(props: DesignProps) {
   return (
     <div className="shell clear">
       <header className="clear__top">
-        <span className="clear__title">퇴근 카운트다운방</span>
+        <button type="button" className="clear__pill" onClick={props.onOpenRecords}>
+          <Icon name="calendar" size={16} />내 기록
+        </button>
         <div className="clear__tools">
           <button type="button" className="clear__pill" onClick={props.onEditTime}>
             <Icon name="clock" size={16} />
@@ -167,7 +169,7 @@ function Waiting(props: DesignProps) {
   );
 }
 
-function Done({ time, record, here, all, regionName, connected }: DesignProps) {
+function Done({ time, record, streak, here, all, regionName, connected }: DesignProps) {
   const online = here?.online ?? null;
   if (!record) return null;
   return (
@@ -178,6 +180,7 @@ function Done({ time, record, here, all, regionName, connected }: DesignProps) {
         </span>
         <h1 className="clear__done-title">{record.at} 퇴근</h1>
         <p className="clear__done-sub">{resultText(record.late)}</p>
+        {streak > 1 && <p className="clear__streak">연속 칼퇴 {streak}일째</p>}
       </section>
 
       <section className="clear__card">

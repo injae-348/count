@@ -86,7 +86,13 @@ export function Cinema(props: DesignProps) {
   return (
     <div className="shell cinema">
       <header className="cinema__top">
-        <span className="cinema__title">퇴근 카운트다운방</span>
+        <button
+          type="button"
+          className="cinema__pill cinema__pill--left"
+          onClick={props.onOpenRecords}
+        >
+          <Icon name="calendar" size={16} />내 기록
+        </button>
         <button type="button" className="cinema__pill" onClick={props.onEditTime}>
           <Icon name="clock" size={16} />
           {props.time} 퇴근
@@ -263,12 +269,13 @@ function WaitingScreen({ left, overtime, recent, onStamp }: DesignProps) {
   );
 }
 
-function DoneScreen({ record }: DesignProps) {
+function DoneScreen({ record, streak }: DesignProps) {
   if (!record) return null;
   return (
     <section className="cinema__screen cinema__screen--done">
       <h1 className="cinema__done-title">{record.at} 퇴근</h1>
       <span className="cinema__screen-label">{resultText(record.late)}</span>
+      {streak > 1 && <span className="cinema__streak">연속 칼퇴 {streak}일째</span>}
     </section>
   );
 }

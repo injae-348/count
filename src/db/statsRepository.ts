@@ -11,7 +11,7 @@ export const COUNTER = {
   clockout: 'clockout',
   /** 그중 칼퇴한 사람 수. */
   onTime: 'on_time',
-  /** 목표보다 늦게 나온 시간의 합(분). 평균 야근 시간을 낼 때 쓴다. */
+  /** 칼퇴하지 못한 사람들의 늦은 시간 합(분). 평균 야근 시간을 낼 때 쓴다. */
   overtimeMinutes: 'overtime_minutes',
   /** 접속한 횟수(같은 사람이 다시 들어오면 또 센다). */
   visit: 'visit',

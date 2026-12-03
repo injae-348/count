@@ -410,3 +410,13 @@
   padding-top: 12px;
   padding-bottom: 12px;
 }
+
+.clear__streak {
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: var(--accent-tint);
+  color: var(--accent-strong);
+  font-size: 14px;
+  font-weight: 700;
+}

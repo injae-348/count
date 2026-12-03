@@ -22,6 +22,8 @@ export interface DesignProps {
   done: boolean;
   /** 오늘 찍은 도장. 아직 안 찍었으면 null. */
   record: StampRecord | null;
+  /** 오늘 도장까지 이어진 연속 칼퇴 일수. */
+  streak: number;
   /** 퇴근 도장을 찍는다. */
   onStamp(): void;
   connected: boolean;
@@ -37,6 +39,8 @@ export interface DesignProps {
   now: number;
   press(key: EmojiKey): void;
   onEditTime(): void;
+  /** 내 퇴근 기록 화면을 연다. */
+  onOpenRecords(): void;
   /** 라이트 모드와 다크 모드를 바로 오간다. */
   dark: boolean;
   onToggleMode(): void;
@@ -52,7 +56,10 @@ export const EMOJI_LABEL: Record<EmojiKey, string> = {
   run: '칼퇴',
 };
 
-const PATHS: Record<EmojiKey | 'clock' | 'check' | 'sun' | 'moon', ReactNode> = {
+const PATHS: Record<
+  EmojiKey | 'clock' | 'check' | 'sun' | 'moon' | 'calendar' | 'back',
+  ReactNode
+> = {
   fire: (
     <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
   ),
@@ -107,6 +114,15 @@ const PATHS: Record<EmojiKey | 'clock' | 'check' | 'sun' | 'moon', ReactNode> = 
     </>
   ),
   moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />,
+  calendar: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M8 3v4" />
+      <path d="M16 3v4" />
+      <path d="M3 10h18" />
+    </>
+  ),
+  back: <path d="m15 18-6-6 6-6" />,
 };
 
 export function Icon({
