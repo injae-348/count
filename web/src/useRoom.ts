@@ -1,15 +1,26 @@
-import type { ClientMessage, EmojiCounts, EmojiKey, ServerMessage } from '@shared/messages';
+import type {
+  ClientMessage,
+  EmojiCounts,
+  EmojiKey,
+  RoomStats,
+  ServerMessage,
+} from '@shared/messages';
+import type { RegionId, SidoId } from '@shared/regions';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const WS_URL: string = import.meta.env.VITE_WS_URL ?? `ws://${location.hostname}:3000/ws`;
+/** 방마다 몇 명이 있는지 읽는 주소. 웹소켓 주소와 같은 서버다. */
+export const ROOMS_URL = `${WS_URL.replace(/^ws/, 'http').replace(/\/ws$/, '')}/rooms`;
 const MAX_TAPS_PER_SECOND = 8; // 서버가 받아 주는 속도보다 조금 느리게 보낸다.
 
 export interface Room {
-  /** 지금 같이 기다리는 사람 수. 아직 모르면 null. */
-  online: number | null;
   connected: boolean;
-  /** 오늘 퇴근한 사람 수. 아직 모르면 null. */
-  doneToday: number | null;
+  /** 들어간 방(권역). 아직 모르면 null. */
+  region: RegionId | null;
+  /** 내 권역의 숫자. 아직 모르면 null. */
+  here: RoomStats | null;
+  /** 전국 합계. 아직 모르면 null. */
+  all: RoomStats | null;
   /** 내 퇴근 완료가 기록됐으면 true. */
   doneAcked: boolean;
   /** 보냈으면 true. 너무 빨리 눌러서 건너뛰었으면 false. */
@@ -17,11 +28,15 @@ export interface Room {
   sendDone(): void;
 }
 
-/** 방에 접속해 있는 동안의 연결. 끊기면 간격을 늘려 가며 다시 붙는다. */
-export function useRoom(onEmojis: (counts: EmojiCounts) => void): Room {
-  const [online, setOnline] = useState<number | null>(null);
+/**
+ * 고른 시도의 방에 접속해 있는 동안의 연결. 시도를 아직 고르지 않았으면 접속하지 않는다.
+ * 끊기면 간격을 늘려 가며 다시 붙는다.
+ */
+export function useRoom(sido: SidoId | null, onEmojis: (counts: EmojiCounts) => void): Room {
   const [connected, setConnected] = useState(false);
-  const [doneToday, setDoneToday] = useState<number | null>(null);
+  const [region, setRegion] = useState<RegionId | null>(null);
+  const [here, setHere] = useState<RoomStats | null>(null);
+  const [all, setAll] = useState<RoomStats | null>(null);
   const [doneAcked, setDoneAcked] = useState(false);
 
   const socket = useRef<WebSocket | null>(null);
@@ -31,6 +46,7 @@ export function useRoom(onEmojis: (counts: EmojiCounts) => void): Room {
   emojiHandler.current = onEmojis;
 
   useEffect(() => {
+    if (!sido) return;
     let closed = false;
     let retryMs = 1000;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -38,7 +54,7 @@ export function useRoom(onEmojis: (counts: EmojiCounts) => void): Room {
     const send = (ws: WebSocket, message: ClientMessage) => ws.send(JSON.stringify(message));
 
     function connect() {
-      const ws = new WebSocket(WS_URL);
+      const ws = new WebSocket(`${WS_URL}?sido=${sido}`);
       socket.current = ws;
 
       ws.onopen = () => {
@@ -54,22 +70,25 @@ export function useRoom(onEmojis: (counts: EmojiCounts) => void): Room {
           return;
         }
         if (message.t === 'hello') {
-          setOnline(message.online);
-          setDoneToday(message.doneToday);
+          setRegion(message.region);
+          setHere(message.here);
+          setAll(message.all);
         } else if (message.t === 'tick') {
-          setOnline(message.online);
-          setDoneToday(message.doneToday);
+          setHere(message.here);
+          setAll(message.all);
           emojiHandler.current(message.emojis);
         } else if (message.t === 'done') {
           wantsDone.current = false;
-          setDoneToday(message.count);
           setDoneAcked(true);
+          const count = message.here;
+          setHere((current) => (current ? { ...current, doneToday: count } : current));
         }
       };
       ws.onclose = () => {
         setConnected(false);
         if (closed) return;
-        retryTimer = setTimeout(connect, retryMs);
+        // 서버가 재시작하면 모두가 같은 순간에 다시 붙지 않도록 대기 시간을 각자 흩는다.
+        retryTimer = setTimeout(connect, retryMs * (0.5 + Math.random()));
         retryMs = Math.min(retryMs * 2, 10_000);
       };
     }
@@ -79,8 +98,11 @@ export function useRoom(onEmojis: (counts: EmojiCounts) => void): Room {
       closed = true;
       clearTimeout(retryTimer);
       socket.current?.close();
+      setConnected(false);
+      setHere(null);
+      setAll(null);
     };
-  }, []);
+  }, [sido]);
 
   const sendEmoji = useCallback((key: EmojiKey) => {
     const ws = socket.current;
@@ -102,5 +124,5 @@ export function useRoom(onEmojis: (counts: EmojiCounts) => void): Room {
     }
   }, []);
 
-  return { online, connected, doneToday, doneAcked, sendEmoji, sendDone };
+  return { connected, region, here, all, doneAcked, sendEmoji, sendDone };
 }

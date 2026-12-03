@@ -1,0 +1,65 @@
+/*
+ * 색상 팔레트. 색은 여기에서만 정하고, 다른 스타일 파일은 이름으로만 쓴다.
+ * 라이트 모드가 기본이고, 다크 모드는 같은 이름에 다른 값을 준다.
+ */
+
+:root {
+  /* 바탕과 면 */
+  --bg: #f3f5f8; /* 화면 바탕 */
+  --surface: #ffffff; /* 카드, 버튼 */
+  --surface-quiet: #f2f4f6; /* 덜 눈에 띄는 칩 */
+  --surface-press: #e5e8eb; /* 눌렀을 때 */
+
+  /* 글자: 진한 것부터 옅은 것 순 */
+  --ink: #191f28;
+  --ink-strong: #333d4b;
+  --ink-mid: #4e5968;
+  --ink-soft: #6b7684;
+  --ink-faint: #b0b8c1;
+
+  /* 강조: 파랑 */
+  --accent: #2f6bff;
+  --accent-strong: #1b55d9;
+  --accent-tint: #eaf1ff;
+  --on-accent: #ffffff;
+
+  /* 응원 종류별 색 */
+  --cheer-fire: #e85d04;
+  --cheer-fire-ink: #b84a00;
+  --cheer-fire-tint: #fff1e8;
+  --cheer-cry: #0b8fac;
+  --cheer-coffee: #8d5b2e;
+  --cheer-run: #1f9d55;
+
+  --font: "Noto Sans KR", system-ui, sans-serif;
+}
+
+:root[data-design="cinema"] {
+  /* 바탕과 면: 짙은 남색 객석 */
+  --bg: #15173a;
+  --surface: #262a5e;
+  --surface-quiet: #262a5e;
+  --surface-press: #343a7a;
+  --beam: #1e2150; /* 스크린에서 객석으로 퍼지는 빛 */
+
+  /* 글자 */
+  --ink: #f4f1ff;
+  --ink-strong: #f4f1ff;
+  --ink-mid: #d6d3ff;
+  --ink-soft: #b9b6f2;
+  --ink-faint: #b9b6f2;
+
+  /* 강조: 호박색 */
+  --accent: #ffb547;
+  --accent-strong: #e89e30;
+  --accent-tint: #262a5e;
+  --on-accent: #15173a;
+
+  /* 스크린과 객석 */
+  --screen: #fff4da;
+  --screen-ink: #15173a;
+  --screen-soft: #4a4770;
+  --seat-waiting: #8a6a3a; /* 기다리는 사람이 앉은 자리 */
+
+  --font: "IBM Plex Sans KR", system-ui, sans-serif;
+}

@@ -1,65 +1,72 @@
 import { randomUUID } from 'node:crypto';
 import { config } from './config/env.js';
-import { createClockoutRepository, todayKst } from './db/clockoutRepository.js';
+import { createStatsRepository, todayKst } from './db/statsRepository.js';
 import { createMetricsServer, metrics } from './metrics/index.js';
 import { Bus } from './redis/bus.js';
 import { createRedis } from './redis/client.js';
-import { EmojiStore } from './redis/emoji.js';
+import { PendingCounters } from './redis/counters.js';
 import { Presence } from './redis/presence.js';
 import { createHttpServer } from './server/http.js';
+import { buildSnapshot, type Snapshot, type TickBroadcast } from './server/stats.js';
 import { startTicker } from './server/ticker.js';
 import { attachWebSocket } from './server/ws.js';
-import type { ServerTickMessage } from './types/messages.js';
+import { REGION_IDS } from './types/regions.js';
 
 const instanceId = randomUUID();
 
 const redis = createRedis(config.redisUrl, 'main');
 const redisSub = createRedis(config.redisUrl, 'sub');
-const clockouts = createClockoutRepository(config);
+const stats = createStatsRepository(config);
 
 const presence = new Presence(redis, instanceId);
-const emojis = new EmojiStore(redis);
+const counters = new PendingCounters(redis);
 const bus = new Bus(redis, redisSub, instanceId);
 
 // 마지막으로 전파된 숫자들. 새 접속자의 hello에 쓴다.
-let last: { online: number; doneToday: number } | null = null;
+let last: Snapshot | null = null;
+
+/** 권역별 숫자. 틱으로 받은 최신 값을 쓰고, 아직 없으면 직접 계산한다. */
+async function snapshot(): Promise<Snapshot> {
+  if (!last) {
+    const fresh = await buildSnapshot(await presence.totals(), stats, todayKst());
+    last ??= fresh;
+  }
+  return last;
+}
 
 const server = createHttpServer({
   async check() {
-    await Promise.all([redis.ping(), clockouts.ping()]);
+    await Promise.all([redis.ping(), stats.ping()]);
   },
+  snapshot,
+  allowedOrigins: config.allowedOrigins,
 });
 
 const hub = attachWebSocket(server, {
   presence,
-  emojis,
-  clockouts,
+  counters,
+  stats,
   allowedOrigins: config.allowedOrigins,
-  async snapshot() {
-    if (!last) {
-      const [online, doneToday] = await Promise.all([
-        presence.total(),
-        clockouts.getCount(todayKst()),
-      ]);
-      last ??= { online, doneToday };
-    }
-    return last;
-  },
+  snapshot,
 });
 
 await presence.start();
 await bus.onTick((payload) => {
+  let tick: TickBroadcast;
   try {
-    const tick = JSON.parse(payload) as ServerTickMessage;
-    last = { online: tick.online, doneToday: tick.doneToday };
+    tick = JSON.parse(payload) as TickBroadcast;
   } catch {
     return;
   }
-  metrics.online.set(last.online);
+  last = { regions: tick.regions, all: tick.all };
+  metrics.online.set(tick.all.online);
+  for (const region of REGION_IDS) {
+    metrics.regionOnline.set({ region }, tick.regions[region].online);
+  }
   metrics.ticksBroadcast.inc();
-  hub.broadcast(payload);
+  hub.broadcast(tick);
 });
-const ticker = startTicker({ bus, emojis, presence, clockouts });
+const ticker = startTicker({ bus, counters, presence, stats });
 
 server.listen(config.port, config.host, () => {
   console.log(`[server] ${config.host}:${config.port} 에서 대기 중`);
@@ -83,9 +90,9 @@ async function shutdown(signal: string): Promise<void> {
     await hub.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     metricsServer.close();
-    await emojis.flushLocal();
+    await counters.flushLocal();
     await presence.stop();
-    await clockouts.close();
+    await stats.close();
     redisSub.disconnect();
     await redis.quit();
   } catch (error) {

@@ -1,9 +1,9 @@
 /* 라이트 모드: 밝은 바탕에 흰 카드, 파란 포인트. */
 
 .clear {
-  gap: 14px;
-  background: #f3f5f8;
-  color: #191f28;
+  gap: 10px;
+  background: var(--bg);
+  color: var(--ink);
   font-family: "Noto Sans KR", system-ui, sans-serif;
 }
 
@@ -34,21 +34,21 @@
   padding: 0 14px;
   border: 0;
   border-radius: 20px;
-  background: #ffffff;
-  color: #333d4b;
+  background: var(--surface);
+  color: var(--ink-strong);
   font-size: 14px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .clear__pill:active {
-  background: #e5e8eb;
+  background: var(--surface-press);
 }
 
 .clear__card {
-  padding: 24px;
+  padding: 18px 22px;
   border-radius: 24px;
-  background: #ffffff;
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -68,14 +68,14 @@
 
 .clear__label {
   font-size: 14px;
-  color: #6b7684;
+  color: var(--ink-soft);
 }
 
 .clear__clock {
   display: flex;
   align-items: baseline;
   gap: 4px;
-  font-size: clamp(48px, 16vw, 64px);
+  font-size: clamp(44px, 15vw, 58px);
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -1px;
@@ -83,11 +83,11 @@
 }
 
 .clear__colon {
-  color: #b0b8c1;
+  color: var(--ink-faint);
 }
 
 .clear__seconds {
-  color: #2f6bff;
+  color: var(--accent);
 }
 
 .clear__count {
@@ -99,8 +99,9 @@
 
 .clear__ahead {
   margin-top: 4px;
-  font-size: 14px;
-  color: #4e5968;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -116,8 +117,8 @@
   height: 30px;
   padding: 0 12px;
   border-radius: 15px;
-  background: #eaf1ff;
-  color: #1b55d9;
+  background: var(--accent-tint);
+  color: var(--accent-strong);
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
@@ -131,8 +132,8 @@
 }
 
 .clear__live--off {
-  background: #f2f4f6;
-  color: #4e5968;
+  background: var(--surface-quiet);
+  color: var(--ink-mid);
 }
 
 .clear__quiet {
@@ -140,7 +141,7 @@
   display: flex;
   align-items: center;
   font-size: 15px;
-  color: #4e5968;
+  color: var(--ink-mid);
 }
 
 .clear__chips {
@@ -156,21 +157,21 @@
   height: 34px;
   padding: 0 12px;
   border-radius: 17px;
-  background: #f2f4f6;
-  color: #4e5968;
+  background: var(--surface-quiet);
+  color: var(--ink-mid);
   font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .clear__chip--fire {
-  background: #fff1e8;
-  color: #b84a00;
+  background: var(--cheer-fire-tint);
+  color: var(--cheer-fire-ink);
 }
 
 .clear__chip--clap {
-  background: #eaf1ff;
-  color: #1b55d9;
+  background: var(--accent-tint);
+  color: var(--accent-strong);
 }
 
 .clear__send {
@@ -185,7 +186,7 @@
   padding-left: 4px;
   font-size: 14px;
   font-weight: 500;
-  color: #4e5968;
+  color: var(--ink-mid);
 }
 
 .clear__keys {
@@ -202,11 +203,12 @@
 }
 
 .clear__key {
+  position: relative; /* 날아오르는 아이콘의 기준 */
   width: 60px;
   height: 60px;
   border: 0;
   border-radius: 22px;
-  background: #ffffff;
+  background: var(--surface);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -219,28 +221,28 @@
 
 .clear__key:active:not(:disabled) {
   transform: scale(0.9);
-  background: #e5e8eb;
+  background: var(--surface-press);
 }
 
 .clear__key--fire {
-  color: #e85d04;
+  color: var(--cheer-fire);
 }
 .clear__key--clap {
-  color: #2f6bff;
+  color: var(--accent);
 }
 .clear__key--cry {
-  color: #0b8fac;
+  color: var(--cheer-cry);
 }
 .clear__key--coffee {
-  color: #8d5b2e;
+  color: var(--cheer-coffee);
 }
 .clear__key--run {
-  color: #1f9d55;
+  color: var(--cheer-run);
 }
 
 .clear__key-label {
   font-size: 12px;
-  color: #4e5968;
+  color: var(--ink-mid);
 }
 
 /* ── 퇴근 완료 ─────────────────────────────── */
@@ -256,8 +258,8 @@
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: #2f6bff;
-  color: #ffffff;
+  background: var(--accent);
+  color: var(--on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -272,7 +274,7 @@
 
 .clear__done-sub {
   margin: 0;
-  color: #6b7684;
+  color: var(--ink-soft);
 }
 
 .clear__big {
@@ -294,5 +296,68 @@
   padding-top: 24px;
   text-align: center;
   font-size: 14px;
-  color: #6b7684;
+  color: var(--ink-soft);
+}
+
+/* ── 안내와 초대 ───────────────────────────── */
+
+.clear__goal {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.clear__invite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.clear__share {
+  flex: none;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.clear__share:active {
+  background: var(--accent-strong);
+}
+
+.clear__send-label--sent {
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+
+/* ── 오늘의 숫자 ───────────────────────────── */
+
+.clear__today {
+  flex-direction: row;
+  gap: 16px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.clear__stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.clear__stat b {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.clear__stat small {
+  font-size: 13px;
+  color: var(--ink-soft);
 }

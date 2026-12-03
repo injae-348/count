@@ -1,3 +1,5 @@
+import { isSidoId, type SidoId } from '@shared/regions';
+
 // 카운트다운은 전부 기기에서 계산한다. 서버는 남은 시간을 모른다.
 
 const TIME_KEY = 'clockout-time';
@@ -73,3 +75,26 @@ export function saveDesign(design: Design): void {
 
 export const pad = (value: number) => String(value).padStart(2, '0');
 export const people = (value: number) => value.toLocaleString('ko-KR');
+
+const CHEERED_KEY = 'clockout-cheered';
+
+/** 응원을 한 번이라도 보내 본 기기인지. 처음인 사람에게만 버튼을 강조한다. */
+export function hasCheered(): boolean {
+  return localStorage.getItem(CHEERED_KEY) === '1';
+}
+
+export function markCheered(): void {
+  localStorage.setItem(CHEERED_KEY, '1');
+}
+
+const SIDO_KEY = 'clockout-sido';
+
+/** 고른 시도. 어느 방(권역)에 들어갈지 정한다. */
+export function loadSido(): SidoId | null {
+  const value = localStorage.getItem(SIDO_KEY);
+  return isSidoId(value) ? value : null;
+}
+
+export function saveSido(sido: SidoId): void {
+  localStorage.setItem(SIDO_KEY, sido);
+}

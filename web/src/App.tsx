@@ -1,4 +1,5 @@
 import { EMOJI_KEYS, type EmojiCounts, type EmojiKey } from '@shared/messages';
+import { regionName, regionOfSido, type SidoId } from '@shared/regions';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Cinema } from './designs/Cinema';
 import { Clear } from './designs/Clear';
@@ -6,12 +7,16 @@ import type { Burst, DesignProps } from './designs/shared';
 import { TimeSetup } from './Setup';
 import {
   type Design,
+  hasCheered,
   loadDesign,
   loadDoneCount,
+  loadSido,
   loadTime,
+  markCheered,
   remaining,
   saveDesign,
   saveDoneCount,
+  saveSido,
   saveTime,
 } from './time';
 import { useRoom } from './useRoom';
@@ -26,10 +31,12 @@ function systemDesign(): Design {
 
 export function App() {
   const [time, setTime] = useState<string | null>(loadTime);
+  const [sido, setSido] = useState<SidoId | null>(loadSido);
   const [design, setDesign] = useState<Design>(() => loadDesign() ?? systemDesign());
   const [editingTime, setEditingTime] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [bursts, setBursts] = useState<Burst[]>([]);
+  const [firstTime, setFirstTime] = useState(() => !hasCheered());
 
   const nextId = useRef(0);
   const ownPending = useRef<Partial<Record<EmojiKey, number>>>({});
@@ -51,7 +58,7 @@ export function App() {
     }
   }, []);
 
-  const room = useRoom(onEmojis);
+  const room = useRoom(sido, onEmojis);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -76,8 +83,8 @@ export function App() {
 
   // 기록됐다는 응답을 받으면 오늘은 다시 보내지 않도록 기기에 남긴다.
   useEffect(() => {
-    if (room.doneAcked && room.doneToday !== null) saveDoneCount(room.doneToday);
-  }, [room.doneAcked, room.doneToday]);
+    if (room.doneAcked && room.here) saveDoneCount(room.here.doneToday);
+  }, [room.doneAcked, room.here]);
 
   useEffect(() => {
     document.documentElement.dataset.design = design;
@@ -90,6 +97,8 @@ export function App() {
     (key: EmojiKey) => {
       if (!room.sendEmoji(key)) return;
       ownPending.current[key] = (ownPending.current[key] ?? 0) + 1;
+      markCheered();
+      setFirstTime(false);
       setBursts((current) => [
         ...current,
         { id: nextId.current++, at: Date.now(), counts: { [key]: 1 }, mine: true },
@@ -98,16 +107,19 @@ export function App() {
     [room.sendEmoji],
   );
 
-  if (!time || !left || editingTime) {
+  if (!time || !left || !sido || editingTime) {
     return (
       <TimeSetup
-        initial={time ?? '18:00'}
-        onChoose={(value) => {
-          saveTime(value);
-          setTime(value);
+        initialTime={time ?? '18:00'}
+        initialSido={sido}
+        onChoose={(nextTime, nextSido) => {
+          saveTime(nextTime);
+          saveSido(nextSido);
+          setTime(nextTime);
+          setSido(nextSido);
           setEditingTime(false);
         }}
-        onCancel={time ? () => setEditingTime(false) : undefined}
+        onCancel={time && sido ? () => setEditingTime(false) : undefined}
       />
     );
   }
@@ -124,13 +136,15 @@ export function App() {
     time,
     left,
     done,
-    online: room.online,
     connected: room.connected,
-    doneToday: room.doneToday,
+    regionName: regionName(room.region ?? regionOfSido(sido)),
+    here: room.here,
+    all: room.all,
     recent,
     bursts,
     now,
     press,
+    firstTime,
     onEditTime: () => setEditingTime(true),
     dark: design === 'cinema',
     onToggleMode: () => {

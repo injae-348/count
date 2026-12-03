@@ -1,6 +1,6 @@
-import type { EmojiCounts, EmojiKey } from '@shared/messages';
-import type { ReactNode } from 'react';
-import type { Remaining } from '../time';
+import type { EmojiCounts, EmojiKey, RoomStats } from '@shared/messages';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { people, type Remaining } from '../time';
 
 /** 한 번에 도착한 응원 묶음. 내가 누른 것은 mine=true로 바로 만든다. */
 export interface Burst {
@@ -15,11 +15,13 @@ export interface DesignProps {
   time: string;
   left: Remaining;
   done: boolean;
-  /** 같이 기다리는 사람 수. 아직 모르면 null. */
-  online: number | null;
   connected: boolean;
-  /** 오늘 퇴근한 사람 수. 아직 모르면 null. */
-  doneToday: number | null;
+  /** 들어와 있는 방(권역)의 이름. 예: '경기·인천' */
+  regionName: string;
+  /** 내 권역의 숫자(접속자, 오늘 퇴근, 오늘 응원). 아직 모르면 null. */
+  here: RoomStats | null;
+  /** 전국 합계. 아직 모르면 null. */
+  all: RoomStats | null;
   /** 최근 몇 초 동안 도착한 응원 합계. */
   recent: EmojiCounts;
   bursts: Burst[];
@@ -29,6 +31,8 @@ export interface DesignProps {
   /** 라이트 모드와 다크 모드를 바로 오간다. */
   dark: boolean;
   onToggleMode(): void;
+  /** 아직 한 번도 응원을 보내 본 적이 없으면 true. 버튼을 눈에 띄게 한다. */
+  firstTime: boolean;
 }
 
 export const EMOJI_LABEL: Record<EmojiKey, string> = {
@@ -137,5 +141,130 @@ export function ModeToggle({ dark, onToggle }: { dark: boolean; onToggle(): void
         <Icon name={dark ? 'moon' : 'sun'} size={16} weight={2.2} />
       </span>
     </button>
+  );
+}
+
+const OBJECT_PARTICLE: Record<EmojiKey, string> = {
+  fire: '을',
+  clap: '를',
+  cry: '을',
+  coffee: '를',
+  run: '를',
+};
+const SENT_NOTICE_MS = 2500;
+
+/** 응원 버튼 위에 보여 줄 한 줄. 방금 보냈으면 전달됐다는 확인을, 아니면 권하는 말을 돌려준다. */
+export function cheerLine({ bursts, now, here }: DesignProps): { text: string; sent: boolean } {
+  const mine = [...bursts].reverse().find((burst) => burst.mine && now - burst.at < SENT_NOTICE_MS);
+  const key = mine ? emojiKeysOf(mine.counts)[0] : undefined;
+  if (!key) return { text: '기다리는 사람들에게 응원을 보내 보세요', sent: false };
+
+  const others = Math.max(0, (here?.online ?? 1) - 1);
+  const sentText = `${EMOJI_LABEL[key]}${OBJECT_PARTICLE[key]} 보냈어요.`;
+  return {
+    text:
+      others > 0
+        ? `${sentText} 지금 ${people(others)}명이 같이 보고 있어요`
+        : `${sentText} 지금은 보는 사람이 없어요`,
+    sent: true,
+  };
+}
+
+function emojiKeysOf(counts: EmojiCounts): EmojiKey[] {
+  return (Object.keys(counts) as EmojiKey[]).filter((key) => (counts[key] ?? 0) > 0);
+}
+
+/** 지금 이 방에 나 말고 아무도 없는지. */
+export function isAlone({ connected, here }: DesignProps): boolean {
+  return connected && here !== null && here.online <= 1;
+}
+
+/** 방 주소를 공유한다. 공유 창을 못 쓰는 기기에서는 주소를 복사한다. */
+export function ShareButton({ className }: { className: string }) {
+  const [label, setLabel] = useState('링크 공유하기');
+
+  const share = async () => {
+    const url = location.origin;
+    const data = { title: '퇴근 카운트다운방', text: '같이 퇴근 기다려요', url };
+    try {
+      if (navigator.share) {
+        await navigator.share(data);
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setLabel('링크를 복사했어요');
+    } catch (error) {
+      // 공유 창을 그냥 닫은 경우는 실패가 아니다.
+      if ((error as { name?: string }).name === 'AbortError') return;
+      setLabel('복사하지 못했어요');
+    }
+    setTimeout(() => setLabel('링크 공유하기'), 2500);
+  };
+
+  return (
+    <button type="button" className={className} onClick={share}>
+      {label}
+    </button>
+  );
+}
+
+/**
+ * 응원 버튼. 누르면 아이콘이 위로 날아오르며 사라진다(보냈다는 확인).
+ * 날아가는 아이콘은 동시에 몇 개만 두고, 끝나면 바로 지운다.
+ */
+export function CheerButton({
+  emoji,
+  className,
+  disabled,
+  nudgeDelayMs,
+  onPress,
+}: {
+  emoji: EmojiKey;
+  className: string;
+  disabled: boolean;
+  /** 처음 온 사람에게 들썩여 보여 줄 때의 지연. 들썩이지 않으려면 null. */
+  nudgeDelayMs: number | null;
+  onPress(): void;
+}) {
+  const [flyers, setFlyers] = useState<number[]>([]);
+  const nextId = useRef(0);
+
+  return (
+    <button
+      type="button"
+      className={nudgeDelayMs === null ? className : `${className} nudge`}
+      style={nudgeDelayMs === null ? undefined : { animationDelay: `${nudgeDelayMs}ms` }}
+      aria-label={`${EMOJI_LABEL[emoji]} 보내기`}
+      disabled={disabled}
+      onClick={() => {
+        onPress();
+        setFlyers((current) => [...current.slice(-3), nextId.current++]);
+      }}
+    >
+      <Icon name={emoji} size={26} />
+      {flyers.map((id) => (
+        <span
+          key={id}
+          className="flyer"
+          aria-hidden="true"
+          onAnimationEnd={() => setFlyers((current) => current.filter((item) => item !== id))}
+        >
+          <Icon name={emoji} size={26} />
+        </span>
+      ))}
+    </button>
+  );
+}
+
+/** 숫자가 바뀌는 순간에만 한 번 살짝 커졌다 돌아온다. 처음 나타날 때는 움직이지 않는다. */
+export function Bump({ value, children }: { value: number | string; children: ReactNode }) {
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+  }, []);
+  return (
+    <span key={value} className={mounted.current ? 'bump' : undefined}>
+      {children}
+    </span>
   );
 }

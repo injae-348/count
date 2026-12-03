@@ -17,6 +17,16 @@ const EMOJI_EVERY_S = Number(__ENV.EMOJI_EVERY_S || 3); // 한 사람이 이모�
 const DONE_RATIO = Number(__ENV.DONE_RATIO || 0); // 나갈 때 '퇴근 완료'를 보내는 비율(0~1). DB에 기록이 남는다.
 
 const EMOJIS = ['fire', 'clap', 'cry', 'coffee', 'run'];
+// 접속할 때 고르는 시도. 인구가 많은 곳에 더 몰리도록 서울과 경기를 여러 번 넣었다.
+const SIDOS = (
+  __ENV.SIDOS ||
+  'seoul,seoul,seoul,gyeonggi,gyeonggi,gyeonggi,incheon,busan,daegu,daejeon,gwangju,gangwon,jeju'
+).split(',');
+const isStats = (s) =>
+  s &&
+  Number.isInteger(s.online) &&
+  Number.isInteger(s.doneToday) &&
+  Number.isInteger(s.cheersToday);
 
 const connectOk = new Rate('room_connect_ok'); // 접속 성공률
 const droppedEarly = new Rate('room_dropped_early'); // 서버 쪽에서 먼저 끊긴 비율
@@ -53,7 +63,8 @@ export const options = {
 export default function () {
   const startedAt = Date.now();
   const params = ORIGIN ? { headers: { Origin: ORIGIN } } : {};
-  const ws = new WebSocket(WS_URL, null, params);
+  const sido = SIDOS[Math.floor(Math.random() * SIDOS.length)];
+  const ws = new WebSocket(`${WS_URL}?sido=${sido}`, null, params);
 
   let opened = false;
   let leaving = false;
@@ -103,7 +114,11 @@ export default function () {
       helloMs.add(now - startedAt);
       if (
         !check(message, {
-          'hello: 접속자 수가 1 이상': (m) => m.online >= 1 && Number.isInteger(m.doneToday),
+          'hello: 권역과 전국 숫자가 온다': (m) =>
+            isStats(m.here) &&
+            isStats(m.all) &&
+            m.here.online >= 1 &&
+            m.all.online >= m.here.online,
         })
       )
         badMessages.add(1);
@@ -113,8 +128,8 @@ export default function () {
       lastTickAt = now;
       const ok = check(message, {
         'tick: 숫자만 온다': (m) =>
-          Number.isInteger(m.online) &&
-          Number.isInteger(m.doneToday) &&
+          isStats(m.here) &&
+          isStats(m.all) &&
           Object.entries(m.emojis).every(([k, v]) => EMOJIS.includes(k) && Number.isInteger(v)),
       });
       if (!ok) badMessages.add(1);

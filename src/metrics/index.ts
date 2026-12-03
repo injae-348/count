@@ -42,6 +42,12 @@ export const metrics = {
     help: '전체 접속자 수(마지막으로 전파된 값)',
     registers: [registry],
   }),
+  regionOnline: new Gauge({
+    name: 'room_region_online',
+    help: '권역별 접속자 수(마지막으로 전파된 값)',
+    labelNames: ['region'] as const,
+    registers: [registry],
+  }),
   ticksPublished: new Counter({
     name: 'room_ticks_published_total',
     help: '이 프로세스가 리더로서 발행한 틱 누계',

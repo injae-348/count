@@ -1,6 +1,16 @@
 import { EMOJI_KEYS } from '@shared/messages';
 import { pad, people } from '../time';
-import { type DesignProps, EMOJI_LABEL, Icon, ModeToggle } from './shared';
+import {
+  Bump,
+  CheerButton,
+  cheerLine,
+  type DesignProps,
+  EMOJI_LABEL,
+  Icon,
+  isAlone,
+  ModeToggle,
+  ShareButton,
+} from './shared';
 
 /** 라이트 모드: 밝은 바탕에 카드 세 장. */
 export function Clear(props: DesignProps) {
@@ -21,8 +31,12 @@ export function Clear(props: DesignProps) {
   );
 }
 
-function Waiting({ left, online, connected, doneToday, recent, press }: DesignProps) {
+function Waiting(props: DesignProps) {
+  const { left, connected, here, all, regionName, recent, press, firstTime } = props;
+  const online = here?.online ?? null;
   const arrived = EMOJI_KEYS.filter((key) => (recent[key] ?? 0) > 0);
+  const alone = isAlone(props);
+  const cheer = cheerLine(props);
 
   return (
     <>
@@ -37,18 +51,33 @@ function Waiting({ left, online, connected, doneToday, recent, press }: DesignPr
           <span className="clear__colon">:</span>
           <span>{pad(left.minutes)}</span>
           <span className="clear__colon">:</span>
-          <span className="clear__seconds">{pad(left.seconds)}</span>
+          {/* 마지막 10초는 초가 바뀔 때마다 한 번씩 뛴다. */}
+          <span
+            key={left.totalMs <= 10_000 ? left.seconds : 'steady'}
+            className={left.totalMs <= 10_000 ? 'clear__seconds bump' : 'clear__seconds'}
+          >
+            {pad(left.seconds)}
+          </span>
         </div>
+        <span className="clear__goal">0이 되면 오늘 퇴근한 사람들과 같이 퇴근해요</span>
       </section>
 
       <section className="clear__card clear__card--row">
         <div className="clear__stack">
-          <span className="clear__label">지금 같이 기다리는 사람</span>
+          <span className="clear__label">{regionName} 방에서 같이 기다리는 사람</span>
           <span className="clear__count">
-            {online === null ? '세는 중' : `${people(online)}명`}
+            {online === null ? (
+              '세는 중'
+            ) : alone ? (
+              '지금은 혼자예요'
+            ) : (
+              <Bump value={online}>{people(online)}명</Bump>
+            )}
           </span>
-          {doneToday !== null && doneToday > 0 && (
-            <span className="clear__ahead">오늘 {people(doneToday)}명이 먼저 퇴근했어요</span>
+          {all && all.online > (online ?? 0) ? (
+            <span className="clear__ahead">전국 {people(all.online)}명이 기다리는 중</span>
+          ) : (
+            alone && <span className="clear__ahead">퇴근 시간이 가까워지면 붐벼요</span>
           )}
         </div>
         <span className={connected ? 'clear__live' : 'clear__live clear__live--off'}>
@@ -57,9 +86,33 @@ function Waiting({ left, online, connected, doneToday, recent, press }: DesignPr
         </span>
       </section>
 
+      {here && all && (
+        <section className="clear__card clear__today">
+          <div className="clear__stat">
+            <span className="clear__label">오늘 퇴근</span>
+            <b>
+              <Bump value={here.doneToday}>{people(here.doneToday)}명</Bump>
+            </b>
+            <small>전국 {people(all.doneToday)}명</small>
+          </div>
+          <div className="clear__stat">
+            <span className="clear__label">오늘 응원</span>
+            <b>{people(here.cheersToday)}개</b>
+            <small>전국 {people(all.cheersToday)}개</small>
+          </div>
+        </section>
+      )}
+
       <section className="clear__card" aria-live="polite">
-        <span className="clear__label">방금 도착한 응원</span>
-        {arrived.length === 0 ? (
+        <span className="clear__label">
+          {alone && arrived.length === 0 ? '동료 부르기' : '방금 도착한 응원'}
+        </span>
+        {arrived.length === 0 && alone ? (
+          <div className="clear__invite">
+            <span className="clear__quiet">링크를 보내 같이 기다려요</span>
+            <ShareButton className="clear__share" />
+          </div>
+        ) : arrived.length === 0 ? (
           <span className="clear__quiet">아직 조용해요. 먼저 보내 볼까요?</span>
         ) : (
           <div className="clear__chips">
@@ -74,19 +127,22 @@ function Waiting({ left, online, connected, doneToday, recent, press }: DesignPr
       </section>
 
       <div className="clear__send">
-        <span className="clear__send-label">응원 보내기</span>
+        <span
+          className={cheer.sent ? 'clear__send-label clear__send-label--sent' : 'clear__send-label'}
+          aria-live="polite"
+        >
+          {cheer.text}
+        </span>
         <div className="clear__keys">
-          {EMOJI_KEYS.map((key) => (
+          {EMOJI_KEYS.map((key, index) => (
             <div key={key} className="clear__key-wrap">
-              <button
-                type="button"
+              <CheerButton
+                emoji={key}
                 className={`clear__key clear__key--${key}`}
-                aria-label={`${EMOJI_LABEL[key]} 보내기`}
                 disabled={!connected}
-                onClick={() => press(key)}
-              >
-                <Icon name={key} size={26} />
-              </button>
+                nudgeDelayMs={firstTime ? index * 90 : null}
+                onPress={() => press(key)}
+              />
               <span className="clear__key-label">{EMOJI_LABEL[key]}</span>
             </div>
           ))}
@@ -96,7 +152,9 @@ function Waiting({ left, online, connected, doneToday, recent, press }: DesignPr
   );
 }
 
-function Done({ time, doneToday, online, connected }: DesignProps) {
+function Done({ time, here, all, regionName, connected }: DesignProps) {
+  const doneToday = here?.doneToday ?? null;
+  const online = here?.online ?? null;
   return (
     <>
       <section className="clear__card clear__card--done">
@@ -108,7 +166,7 @@ function Done({ time, doneToday, online, connected }: DesignProps) {
       </section>
 
       <section className="clear__card">
-        <span className="clear__label">오늘 같이 퇴근한 사람</span>
+        <span className="clear__label">오늘 {regionName}에서 같이 퇴근한 사람</span>
         <span className="clear__big">
           {doneToday === null ? (
             '세는 중'
@@ -119,6 +177,9 @@ function Done({ time, doneToday, online, connected }: DesignProps) {
             </>
           )}
         </span>
+        {all && (
+          <span className="clear__ahead">전국에서는 {people(all.doneToday)}명이 퇴근했어요</span>
+        )}
       </section>
 
       {connected && online !== null && online > 1 && (

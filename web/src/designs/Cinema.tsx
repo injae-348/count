@@ -1,6 +1,17 @@
 import { EMOJI_KEYS } from '@shared/messages';
 import { pad, people } from '../time';
-import { type Burst, type DesignProps, EMOJI_LABEL, Icon, ModeToggle } from './shared';
+import {
+  Bump,
+  type Burst,
+  CheerButton,
+  cheerLine,
+  type DesignProps,
+  EMOJI_LABEL,
+  Icon,
+  isAlone,
+  ModeToggle,
+  ShareButton,
+} from './shared';
 
 // 객석: 가운데 통로를 둔 좌우 두 블록.
 const ROWS = 7;
@@ -58,8 +69,12 @@ function seatStates(occupied: number[], bursts: Burst[], now: number, done: bool
 
 /** 다크 모드: 위에 스크린, 아래에 객석. */
 export function Cinema(props: DesignProps) {
-  const { perSeat, occupied } = seating(props.online);
+  const online = props.here?.online ?? null;
+  const doneToday = props.here?.doneToday ?? null;
+  const { perSeat, occupied } = seating(online);
   const states = seatStates(occupied, props.bursts, props.now, props.done);
+  const alone = isAlone(props);
+  const cheer = cheerLine(props);
   const block = (from: number) =>
     Array.from({ length: ROWS * 5 }, (_, index) => {
       const seat = Math.floor(index / 5) * COLS + from + (index % 5);
@@ -82,24 +97,36 @@ export function Cinema(props: DesignProps) {
 
       <p className="cinema__headline" aria-live="polite">
         {props.done ? (
-          props.doneToday === null ? (
+          doneToday === null ? (
             '오늘 자리를 뜬 사람을 세는 중이에요'
           ) : (
             <>
-              오늘 <b>{people(props.doneToday)}</b>명이 자리를 떴어요
+              오늘 {props.regionName}에서 <b>{people(doneToday)}</b>명이 자리를 떴어요
             </>
           )
         ) : !props.connected ? (
           '연결이 끊겼어요. 다시 연결하는 중이에요'
-        ) : props.online === null ? (
+        ) : online === null ? (
           '객석을 세는 중이에요'
         ) : (
           <>
-            객석 <b>{people(props.online)}</b>명
+            {alone ? (
+              `${props.regionName} 객석에 지금은 혼자예요`
+            ) : (
+              <>
+                {props.regionName} 객석{' '}
+                <b>
+                  <Bump value={online}>{people(online)}</Bump>
+                </b>
+                명
+              </>
+            )}
             <span className="cinema__headline-sub">
-              {props.doneToday !== null && props.doneToday > 0
-                ? `오늘 ${people(props.doneToday)}명 먼저 퇴근`
-                : '같이 기다리는 중'}
+              {props.all && props.all.online > online
+                ? `전국 ${people(props.all.online)}명`
+                : alone
+                  ? '곧 붐벼요'
+                  : '같이 기다리는 중'}
             </span>
           </>
         )}
@@ -110,50 +137,81 @@ export function Cinema(props: DesignProps) {
         <div className="cinema__block">{block(5)}</div>
       </div>
 
-      <div className="cinema__legend">
-        {props.done ? (
+      {alone && !props.done ? (
+        <div className="cinema__invite">
+          <span>링크를 보내 같이 기다려요</span>
+          <ShareButton className="cinema__share" />
+        </div>
+      ) : (
+        <div className="cinema__legend">
+          {props.done ? (
+            <span>
+              <i className="cinema__seat cinema__seat--left" />
+              비운 내 자리
+            </span>
+          ) : (
+            <span>
+              <i className="cinema__seat cinema__seat--mine" />내 자리
+            </span>
+          )}
           <span>
-            <i className="cinema__seat cinema__seat--left" />
-            비운 내 자리
+            <i className="cinema__seat cinema__seat--waiting" />
+            {perSeat > 1 ? `기다리는 사람(자리마다 ${people(perSeat)}명)` : '기다리는 사람'}
           </span>
-        ) : (
+          {!props.done && (
+            <span>
+              <i className="cinema__seat cinema__seat--cheer" />
+              방금 응원
+            </span>
+          )}
+        </div>
+      )}
+
+      {props.here && props.all && (
+        <p className="cinema__today">
           <span>
-            <i className="cinema__seat cinema__seat--mine" />내 자리
+            오늘 퇴근{' '}
+            <b>
+              <Bump value={props.here.doneToday}>{people(props.here.doneToday)}</Bump>
+            </b>
+            명<small>전국 {people(props.all.doneToday)}명</small>
           </span>
-        )}
-        <span>
-          <i className="cinema__seat cinema__seat--waiting" />
-          {perSeat > 1 ? `기다리는 사람(자리마다 ${people(perSeat)}명)` : '기다리는 사람'}
-        </span>
-        {!props.done && (
           <span>
-            <i className="cinema__seat cinema__seat--cheer" />
-            방금 응원
+            오늘 응원 <b>{people(props.here.cheersToday)}</b>개
+            <small>전국 {people(props.all.cheersToday)}개</small>
           </span>
-        )}
-      </div>
+        </p>
+      )}
 
       {props.done ? (
         <div className="cinema__after">
-          {props.connected && props.online !== null && props.online > 1 && (
-            <p>객석에 {people(props.online - 1)}명이 남아 있어요.</p>
+          {props.connected && online !== null && online > 1 && (
+            <p>객석에 {people(online - 1)}명이 남아 있어요.</p>
           )}
           <p>내일 {props.time}에 다시 만나요</p>
         </div>
       ) : (
-        <div className="cinema__keys">
-          {EMOJI_KEYS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              className={`cinema__key cinema__key--${key}`}
-              aria-label={`${EMOJI_LABEL[key]} 보내기`}
-              disabled={!props.connected}
-              onClick={() => props.press(key)}
-            >
-              <Icon name={key} size={26} />
-            </button>
-          ))}
+        <div className="cinema__send">
+          <span
+            className={
+              cheer.sent ? 'cinema__send-label cinema__send-label--sent' : 'cinema__send-label'
+            }
+            aria-live="polite"
+          >
+            {cheer.text}
+          </span>
+          <div className="cinema__keys">
+            {EMOJI_KEYS.map((key, index) => (
+              <CheerButton
+                key={key}
+                emoji={key}
+                className={`cinema__key cinema__key--${key}`}
+                disabled={!props.connected}
+                nudgeDelayMs={props.firstTime ? index * 90 : null}
+                onPress={() => props.press(key)}
+              />
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -166,13 +224,15 @@ function WaitingScreen({ left, recent }: DesignProps) {
     <section className="cinema__screen">
       <span className="cinema__screen-label">퇴근까지</span>
       <span
-        className="cinema__clock"
+        key={left.totalMs <= 10_000 ? left.seconds : 'steady'}
+        className={left.totalMs <= 10_000 ? 'cinema__clock bump' : 'cinema__clock'}
         role="timer"
         aria-label={`${left.hours}시간 ${left.minutes}분 ${left.seconds}초`}
       >
         {left.hours}:{pad(left.minutes)}:{pad(left.seconds)}
       </span>
       <div className="cinema__chips" aria-live="polite">
+        {arrived.length === 0 && <span className="cinema__goal">0이 되면 다 같이 퇴근해요</span>}
         {arrived.map((key) => (
           <span key={key} className={`cinema__chip cinema__chip--${key}`}>
             <Icon name={key} size={15} />

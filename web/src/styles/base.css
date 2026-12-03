@@ -1,33 +1,11 @@
-/* 공통 틀과, 고른 디자인의 색을 따르는 퇴근 시간 화면·모드 토글. */
-
-:root {
-  --setup-bg: #f3f5f8;
-  --setup-card: #ffffff;
-  --setup-ink: #191f28;
-  --setup-soft: #6b7684;
-  --setup-accent: #2f6bff;
-  --setup-on-accent: #ffffff;
-  --setup-quiet: #e5e8eb;
-  --setup-font: "Noto Sans KR", system-ui, sans-serif;
-}
-
-:root[data-design="cinema"] {
-  --setup-bg: #15173a;
-  --setup-card: #262a5e;
-  --setup-ink: #f4f1ff;
-  --setup-soft: #b9b6f2;
-  --setup-accent: #ffb547;
-  --setup-on-accent: #15173a;
-  --setup-quiet: #262a5e;
-  --setup-font: "IBM Plex Sans KR", system-ui, sans-serif;
-}
+/* 공통 틀, 설정 화면(지역·시간), 모드 토글. 색은 tokens.css의 이름으로만 쓴다. */
 
 * {
   box-sizing: border-box;
 }
 
 html {
-  background: var(--setup-bg);
+  background: var(--bg);
 }
 
 body {
@@ -77,9 +55,9 @@ button:disabled {
 /* ── 설정 화면 ─────────────────────────────── */
 
 .setup {
-  background: var(--setup-bg);
-  color: var(--setup-ink);
-  font-family: var(--setup-font);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
 }
 
 .setup__title {
@@ -93,14 +71,14 @@ button:disabled {
 .setup__note {
   margin: 10px 4px 0;
   font-size: 15px;
-  color: var(--setup-soft);
+  color: var(--ink-soft);
 }
 
 .setup__card {
   margin-top: 28px;
   padding: 22px 20px;
   border-radius: 24px;
-  background: var(--setup-card);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -108,17 +86,17 @@ button:disabled {
 
 .setup__label {
   font-size: 14px;
-  color: var(--setup-soft);
+  color: var(--ink-soft);
 }
 
 .setup__time {
   width: 100%;
   padding: 6px 0;
   border: 0;
-  border-bottom: 2px solid var(--setup-accent);
+  border-bottom: 2px solid var(--accent);
   border-radius: 0;
   background: none;
-  color: var(--setup-ink);
+  color: var(--ink);
   color-scheme: light;
   font: inherit;
   font-size: 40px;
@@ -141,15 +119,15 @@ button:disabled {
   height: 44px;
   border: 0;
   border-radius: 14px;
-  background: var(--setup-bg);
+  background: var(--bg);
   font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .setup__chip[aria-pressed="true"] {
-  background: var(--setup-accent);
-  color: var(--setup-on-accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .setup__actions {
@@ -171,12 +149,12 @@ button:disabled {
 }
 
 .setup__primary {
-  background: var(--setup-accent);
-  color: var(--setup-on-accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .setup__secondary {
-  background: var(--setup-quiet);
+  background: var(--surface-press);
 }
 
 .setup__primary:active,
@@ -196,7 +174,7 @@ button:disabled {
   padding: 4px;
   border: 0;
   border-radius: 18px;
-  background: var(--setup-card);
+  background: var(--surface);
   display: flex;
 }
 
@@ -204,8 +182,8 @@ button:disabled {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--setup-accent);
-  color: var(--setup-on-accent);
+  background: var(--accent);
+  color: var(--on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -220,4 +198,239 @@ button:disabled {
   .mode-toggle__knob {
     transition: none;
   }
+}
+
+/* 처음 온 사람에게 응원 버튼을 차례로 한 번씩 들썩여 보여 준다. */
+@keyframes nudge {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-8px);
+  }
+}
+
+.nudge {
+  animation: nudge 520ms ease-out 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nudge {
+    animation: none;
+  }
+}
+
+/* ── 단계 표시 ─────────────────────────────── */
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.steps__item {
+  height: 40px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.steps__item b {
+  margin-right: 4px;
+  font-weight: 800;
+}
+
+.steps__item[aria-current="step"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.steps__item:disabled {
+  opacity: 0.5;
+}
+
+.steps + .setup__title {
+  margin-top: 24px;
+}
+
+/* 아래쪽 이동 버튼: 화면 폭을 다 쓰지 않는 작은 버튼 */
+.setup__nav {
+  position: sticky;
+  bottom: 0;
+  margin-top: 12px;
+  padding: 8px 0;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.setup__back,
+.setup__next {
+  height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 24px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.setup__back {
+  margin-right: auto;
+  padding: 0 6px;
+  background: none;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.setup__next {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.setup__next:disabled {
+  opacity: 0.4;
+}
+
+.setup__next:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* ── 버블 지도: 권역을 한반도에서의 위치대로 놓고, 사람 수만큼 원을 키운다 ── */
+
+.bubbles {
+  position: relative;
+  height: 290px;
+  margin-top: 12px;
+}
+
+.bubbles__item {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+  transition:
+    width 400ms ease-out,
+    height 400ms ease-out;
+}
+
+.bubbles__item[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.bubbles__name {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.bubbles__count {
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 가장 붐비는 방 세 곳 ──────────────────── */
+
+.rank {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rank__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rank__item {
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  text-align: left;
+}
+
+.rank__item b {
+  width: 16px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.rank__name {
+  font-weight: 500;
+}
+
+.rank__count {
+  margin-left: auto;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.rank__item[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubbles__item {
+    transition: none;
+  }
+}
+
+.setup__sidos {
+  margin-top: 4px;
+  min-height: 76px; /* 고르기 전에도 자리를 잡아 둬서 아래 내용이 밀리지 않게 한다 */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.setup__sido-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.setup__sido-list .setup__chip {
+  padding: 0 18px;
+  background: var(--surface);
+}
+
+.setup__sido-list .setup__chip[aria-pressed="true"] {
+  background: var(--accent);
+}
+
+.setup__hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
 }
